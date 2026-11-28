@@ -130,6 +130,7 @@ struct SettingsView: View {
             rule("Near misses", "A missing accent or a one-letter slip in a typed answer costs nothing.")
             rule("Three ratures", "The page is torn and its points are lost. Read the correction, then start a clean page.")
             rule("Two torn pages in a day", "Pages turn gentle: two tries everywhere, hints up front, no tearing, half points. You can always keep your run.")
+            rule("Streak freezes", "Miss a day and, when you come back, you can use a freeze to keep your run. Three free every month, one missed day each. Missing more than three days in a row ends the run.")
             rule("Bonus pages", "After today’s page, extra pages earn half points.")
         }
     }
@@ -138,7 +139,7 @@ struct SettingsView: View {
         Section("Words from the classroom") {
             rule("Bons points", "“Good points”. The reward teachers give. Yours add up to a school level.")
             rule("Gommettes", "The round stickers teachers hand out.")
-            rule("Mot d’excuse", "A note from home. Here it covers one missed day.")
+            rule("Mot d’excuse", "A note from home. Here it is your streak freeze: it covers one missed day. You get three free every month.")
             rule("Rature", "A crossing-out.")
             rule("Cahier", "Exercise book.")
         }

@@ -32,12 +32,14 @@ enum DayKey {
 
 // MARK: - Streak
 
-/// A streak survives one missed day if the learner holds a "mot d'excuse"
-/// (a note from home). One is earned for every 7 days in a row, up to 2 saved.
+/// A run survives missed days if the learner uses streak freezes (the "mots d'excuse"):
+/// three free ones every calendar month, each covering one missed day.
 struct StreakState: Codable, Equatable {
     var current = 0
     var best = 0
     var lastDay: String?
+    /// No longer used. Freezes were once earned every 7 days; they are now a monthly allowance
+    /// (see `FreezeRules`). The field stays so saved data still decodes.
     var excuses = 0
 }
 
@@ -45,75 +47,88 @@ enum StreakStatus: Equatable {
     case fresh            // nothing logged yet
     case doneToday
     case waiting          // alive, today's page not written yet
-    case protected        // a day was missed; an excuse note will cover it
+    case protected        // days were missed, but streak freezes can still cover them
     case broken           // run ended
+}
+
+/// The streak-freeze rules: three free per calendar month, one missed day each.
+enum FreezeRules {
+    static let monthlyAllowance = 3
+    /// A longer absence than this ends the run, however many freezes are left.
+    static let maxMissedDays = 3
+
+    static func monthKey(_ day: String) -> String { String(day.prefix(7)) }
+
+    static func left(inMonth month: String, excused: [String]) -> Int {
+        let used = excused.filter { monthKey($0) == month }.count
+        return max(0, monthlyAllowance - used)
+    }
+
+    /// The missed days a freeze would cover, or nil when the run can't be saved.
+    /// Each day counts against the month it falls in.
+    static func coverableDays(_ s: StreakState, today: String, excused: [String],
+                              calendar: Calendar = .current) -> [String]? {
+        guard s.current > 0, let last = s.lastDay else { return nil }
+        let missed = DayKey.daysBetween(last, today, calendar: calendar) - 1
+        guard missed >= 1, missed <= maxMissedDays else { return nil }
+
+        let days = (1...missed).map { DayKey.adding($0, to: last, calendar: calendar) }
+        var needed: [String: Int] = [:]
+        for day in days where !excused.contains(day) {
+            needed[monthKey(day), default: 0] += 1
+        }
+        for (month, count) in needed where count > left(inMonth: month, excused: excused) {
+            return nil
+        }
+        return days
+    }
 }
 
 struct StreakUpdate {
     var state: StreakState
-    /// The missed day an excuse note covered, if one was used.
-    var excusedDay: String?
-    var excuseEarned = false
     var increased = false
 }
 
 enum StreakEngine {
-    static let maxExcuses = 2
-
-    static func status(_ s: StreakState, today: String, calendar: Calendar = .current) -> StreakStatus {
+    static func status(_ s: StreakState, today: String, excused: [String] = [],
+                       calendar: Calendar = .current) -> StreakStatus {
         guard let last = s.lastDay else { return .fresh }
         let gap = DayKey.daysBetween(last, today, calendar: calendar)
         if gap <= 0 { return .doneToday }
         if gap == 1 { return .waiting }
-        if gap == 2 && s.excuses > 0 { return .protected }
+        if FreezeRules.coverableDays(s, today: today, excused: excused, calendar: calendar) != nil {
+            return .protected
+        }
         return .broken
     }
 
     /// The number to show on screen: zero once the run has ended.
-    static func displayStreak(_ s: StreakState, today: String, calendar: Calendar = .current) -> Int {
-        switch status(s, today: today, calendar: calendar) {
+    static func displayStreak(_ s: StreakState, today: String, excused: [String] = [],
+                              calendar: Calendar = .current) -> Int {
+        switch status(s, today: today, excused: excused, calendar: calendar) {
         case .fresh, .broken: return 0
         case .doneToday, .waiting, .protected: return s.current
         }
     }
 
-    /// Call once when a page is completed on `today`.
+    /// Call once when a page is completed on `today`. Freezes are applied before this (they move
+    /// `lastDay` up to yesterday), so a gap of more than one day here means the run is over.
     static func complete(_ s: StreakState, today: String, calendar: Calendar = .current) -> StreakUpdate {
         var next = s
         var update = StreakUpdate(state: s)
 
-        guard let last = s.lastDay else {
-            next.current = 1
-            next.lastDay = today
-            next.best = max(next.best, 1)
-            update.state = next
-            update.increased = true
-            return update
-        }
-
-        let gap = DayKey.daysBetween(last, today, calendar: calendar)
-        if gap <= 0 { return update }   // already counted today
-
-        if gap == 1 {
-            next.current += 1
-            update.increased = true
-        } else if gap == 2 && s.excuses > 0 {
-            next.excuses -= 1
-            next.current += 1
-            update.excusedDay = DayKey.adding(-1, to: today, calendar: calendar)
-            update.increased = true
+        if let last = s.lastDay {
+            let gap = DayKey.daysBetween(last, today, calendar: calendar)
+            if gap <= 0 { return update }   // already counted today
+            next.current = gap == 1 ? next.current + 1 : 1
         } else {
             next.current = 1
-            update.increased = true
         }
 
         next.lastDay = today
         next.best = max(next.best, next.current)
-        if update.increased, next.current % 7 == 0, next.excuses < maxExcuses {
-            next.excuses += 1
-            update.excuseEarned = true
-        }
         update.state = next
+        update.increased = true
         return update
     }
 }

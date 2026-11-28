@@ -20,7 +20,7 @@ enum WidgetSync {
         s.streakCurrent = data.streak.current
         s.streakBest = data.streak.best
         s.streakLastDay = data.streak.lastDay
-        s.excuses = data.streak.excuses
+        s.excuses = store.freezesLeftThisMonth
         s.completedDays = Array(data.completedDays.suffix(21))
         s.excusedDays = Array(data.excusedDays.suffix(21))
         if let last = data.sessions.last(where: { !$0.torn }) {
@@ -70,7 +70,7 @@ enum WidgetSync {
                 n: n,
                 words: FrenchNumber.words(for: n),
                 recipe: FrenchNumber.anatomy(for: n).recipe,
-                tip: FrenchNumber.tip(for: n),
+                tip: FrenchNumber.tip(for: n) ?? fallbackTip(for: n),
                 reason: reason
             ))
         }
@@ -98,6 +98,17 @@ enum WidgetSync {
             for n in pool.prefix(8) { add(n, .new) }
         }
         return list
+    }
+    
+    /// Numbers with no special rule still get a line for the medium widget: how they split.
+    private static func fallbackTip(for n: Int) -> String {
+        let parts = FrenchNumber.anatomy(for: n).parts
+            .filter { $0.role != .connector }
+            .map { $0.text }
+        if parts.count > 1 {
+            return "Say it in parts: " + parts.joined(separator: ", then ") + "."
+        }
+        return "One word. Learn it by heart and by ear."
     }
 
     /// Writes the snapshot. Cheap, so it runs after every change.

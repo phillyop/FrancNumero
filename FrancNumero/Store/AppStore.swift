@@ -104,8 +104,39 @@ final class AppStore: ObservableObject {
 
     // MARK: Derived state
 
-    var streak: Int { StreakEngine.displayStreak(data.streak, today: todayKey) }
-    var streakStatus: StreakStatus { StreakEngine.status(data.streak, today: todayKey) }
+    var streak: Int { StreakEngine.displayStreak(data.streak, today: todayKey, excused: data.excusedDays) }
+    var streakStatus: StreakStatus { StreakEngine.status(data.streak, today: todayKey, excused: data.excusedDays) }
+
+    // MARK: Streak freezes
+
+    /// The missed days a freeze could cover right now, or nil when there's nothing to offer.
+    var freezeOffer: [String]? {
+        FreezeRules.coverableDays(data.streak, today: todayKey, excused: data.excusedDays)
+    }
+
+    var freezesLeftThisMonth: Int {
+        FreezeRules.left(inMonth: FreezeRules.monthKey(todayKey), excused: data.excusedDays)
+    }
+
+    /// Covers the missed days so the run carries on from yesterday.
+    func useFreezes() {
+        guard let days = freezeOffer else { return }
+        let yesterday = DayKey.adding(-1, to: todayKey)
+        mutate { d in
+            for day in days where !d.excusedDays.contains(day) { d.excusedDays.append(day) }
+            d.streak.lastDay = yesterday
+        }
+        refreshWidgets()
+    }
+
+    /// The learner chose to let the run go.
+    func declineFreezes() {
+        mutate { d in
+            d.streak.current = 0
+            d.streak.lastDay = nil
+        }
+        refreshWidgets()
+    }
     var completedToday: Bool { data.completedDays.contains(todayKey) }
 
     var tornToday: Int { data.tornDay == todayKey ? data.tornCount : 0 }
@@ -270,14 +301,18 @@ final class AppStore: ObservableObject {
         let guided = engine.mode == .guided
         let grade = engine.grade
 
-        var update = StreakUpdate(state: data.streak)
+        // If the learner skipped the freeze offer and wrote a page anyway, protect the run for them.
+        let frozenDays = freezeOffer
+        let yesterday = DayKey.adding(-1, to: today)
         var stickers: [String] = []
 
         mutate { d in
             d.points += earned
-            update = StreakEngine.complete(d.streak, today: today)
-            d.streak = update.state
-            if let day = update.excusedDay, !d.excusedDays.contains(day) { d.excusedDays.append(day) }
+            if let days = frozenDays {
+                for day in days where !d.excusedDays.contains(day) { d.excusedDays.append(day) }
+                d.streak.lastDay = yesterday
+            }
+            d.streak = StreakEngine.complete(d.streak, today: today).state
             if !d.completedDays.contains(today) { d.completedDays.append(today) }
             d.sessions.append(SessionLog(day: today, grade: grade, points: earned, torn: false, guided: guided))
             Self.trim(&d)
@@ -296,8 +331,8 @@ final class AppStore: ObservableObject {
             guided: guided,
             newGommettes: stickers.compactMap { Gommettes.def(for: $0) },
             leveledUpTo: levelAfter != levelBefore ? levelAfter : nil,
-            excuseEarned: update.excuseEarned,
-            excuseUsed: update.excusedDay != nil,
+            excuseEarned: false,
+            excuseUsed: frozenDays != nil,
             failed: engine.failedNumbers
         )
     }

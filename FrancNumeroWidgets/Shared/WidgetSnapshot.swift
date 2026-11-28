@@ -115,8 +115,24 @@ extension WidgetSnapshot {
         let gap = Self.daysBetween(last, day)
         if gap <= 0 { return .doneToday }
         if gap == 1 { return .waiting }
-        if gap == 2 && excuses > 0 { return .protected }
-        return .broken
+        return canFreeze(gap: gap, last: last) ? .protected : .broken
+    }
+
+    /// Mirrors the app's freeze rules: up to three missed days, each covered by one of the
+    /// three free freezes in the month that day falls in.
+    private func canFreeze(gap: Int, last: String) -> Bool {
+        let missed = gap - 1
+        guard streakCurrent > 0, missed >= 1, missed <= 3 else { return false }
+        var needed: [String: Int] = [:]
+        for offset in 1...missed {
+            let day = Self.shift(last, by: offset)
+            if !excusedDays.contains(day) { needed[String(day.prefix(7)), default: 0] += 1 }
+        }
+        for (month, count) in needed {
+            let used = excusedDays.filter { $0.hasPrefix(month) }.count
+            if count > max(0, 3 - used) { return false }
+        }
+        return true
     }
 
     func runLength(on day: String) -> Int {

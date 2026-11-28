@@ -116,7 +116,7 @@ struct TodayState {
         switch status {
         case .fresh: return "Three minutes. Tap to start."
         case .broken: return "One page restarts it."
-        case .protected: return "A mot d’excuse will cover yesterday."
+        case .protected: return "Open the app: a freeze can save your run."
         default:
             var pieces: [String] = []
             if newCount > 0 { pieces.append("\(newCount) new") }
@@ -129,7 +129,7 @@ struct TodayState {
     var headlineIsUrgent: Bool { urgent }
 
     var link: URL {
-        (!hasData || done) ? WidgetLink.today : WidgetLink.lesson
+        (!hasData || done || status == .protected) ? WidgetLink.today : WidgetLink.lesson
     }
 
     /// Short text for the Lock Screen's inline slot.

@@ -121,10 +121,10 @@ struct CahierView: View {
                 .foregroundStyle(Palette.inkMuted)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("Mots d’excuse: \(store.data.streak.excuses) of \(StreakEngine.maxExcuses)")
+                Text("Streak freezes: \(store.freezesLeftThisMonth) of \(FreezeRules.monthlyAllowance) left this month")
                     .font(Typeface.ui(.subheadline, weight: .semibold))
                     .foregroundStyle(Palette.ink)
-                Text("A note from home that covers one missed day. You earn one for every 7 days in a row.")
+                Text("A freeze (a mot d’excuse) covers one missed day so your run survives. You get three free every month. Unused ones don’t carry over.")
                     .font(Typeface.ui(.footnote))
                     .foregroundStyle(Palette.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)

@@ -43,8 +43,18 @@ struct NextNumberIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         let defaults = UserDefaults.standard
-        defaults.set(defaults.integer(forKey: NumberStore.offsetKey) + 1, forKey: NumberStore.offsetKey)
-        WidgetCenter.shared.reloadTimelines(ofKind: NumberWidget.kind)
+
+        defaults.set(
+            defaults.integer(forKey: NumberStore.offsetKey) + 1,
+            forKey: NumberStore.offsetKey
+        )
+
+        await MainActor.run {
+            WidgetCenter.shared.reloadTimelines(
+                ofKind: NumberWidget.kind
+            )
+        }
+
         return .result()
     }
 }
@@ -92,7 +102,7 @@ struct NumberProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: NumberFocusIntent, in context: Context) async -> NumberEntry {
-        makeEntry(at: Date(), configuration: configuration, preview: context.isPreview)
+        makeEntry(at: Date(), configuration: configuration, preview: context.isPreview, family: context.family)
     }
 
     func timeline(for configuration: NumberFocusIntent, in context: Context) async -> Timeline<NumberEntry> {
@@ -104,18 +114,30 @@ struct NumberProvider: AppIntentTimelineProvider {
         var entries: [NumberEntry] = []
         for step in 0..<8 {
             guard let slot = calendar.date(byAdding: .hour, value: 3 * step, to: slotStart) else { continue }
-            entries.append(makeEntry(at: step == 0 ? now : slot, configuration: configuration, preview: false))
+            entries.append(makeEntry(at: step == 0 ? now : slot, configuration: configuration,
+                                     preview: false, family: context.family))
         }
         return Timeline(entries: entries, policy: .atEnd)
     }
 
-    private func makeEntry(at date: Date, configuration: NumberFocusIntent, preview: Bool) -> NumberEntry {
+    private func makeEntry(at date: Date, configuration: NumberFocusIntent, preview: Bool,
+                           family: WidgetFamily) -> NumberEntry {
         let snapshot = preview ? WidgetSnapshot.sample : WidgetSnapshot.load()
-        let offset = UserDefaults.standard.integer(forKey: NumberStore.offsetKey)
+        let tapped = UserDefaults.standard.integer(forKey: NumberStore.offsetKey)
+
+        // Each size starts from a different place in the rotation, so a small and a medium widget
+        // on the same screen don't show the same number.
+        let sizeShift: Int
+        switch family {
+        case .systemSmall: sizeShift = 0
+        case .systemMedium: sizeShift = 3
+        default: sizeShift = 5
+        }
+
         let number = (snapshot ?? WidgetSnapshot()).focusNumber(
             at: date,
             reasons: configuration.focus.reasons,
-            offset: offset
+            offset: tapped + sizeShift
         )
         return NumberEntry(date: date, number: number, hasData: snapshot?.hasOnboarded ?? false)
     }

@@ -10,6 +10,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
                     header
+                    freezeCard
                     todayBlock
                     weekBlock
                     focusBlock
@@ -80,6 +81,48 @@ struct HomeView: View {
         .accessibilityLabel("\(store.streak) day streak")
     }
 
+    // MARK: Streak freeze
+
+    /// Shown when days were missed and the run can still be saved.
+    @ViewBuilder
+    private var freezeCard: some View {
+        if let days = store.freezeOffer {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Keep your \(store.data.streak.current)-day run?")
+                    .font(Typeface.hand(30, relativeTo: .title2))
+                    .foregroundStyle(Palette.pen)
+                Text(freezeText(for: days))
+                    .font(Typeface.serif(.body))
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 12) {
+                    Button {
+                        store.useFreezes()
+                    } label: {
+                        Text(days.count == 1 ? "Use a freeze" : "Use \(days.count) freezes")
+                    }
+                    .buttonStyle(InkButtonStyle(kind: .primary))
+                    Button {
+                        store.declineFreezes()
+                    } label: {
+                        Text("Let it go")
+                    }
+                    .buttonStyle(InkButtonStyle(kind: .secondary))
+                }
+            }
+            .padding(.bottom, 4)
+        }
+    }
+
+    private func freezeText(for days: [String]) -> String {
+        let names = days.compactMap { DayKey.date(from: $0)?.formatted(.dateTime.weekday(.wide)) }
+        let missed = names.joined(separator: ", ")
+        let left = store.freezesLeftThisMonth
+        let after = max(0, left - days.count)
+        return "You missed \(missed). A streak freeze covers it and your run carries on. "
+            + "You have \(left) free \(left == 1 ? "freeze" : "freezes") left this month, \(after) after this."
+    }
+    
     // MARK: Today
 
     private var stampDate: String {
@@ -157,7 +200,7 @@ struct HomeView: View {
         }
         switch store.streakStatus {
         case .protected:
-            return "A mot d’excuse will cover yesterday."
+            return nil
         case .broken where store.data.streak.current > 0:
             return "Your run ended. Start a new one today."
         default:
