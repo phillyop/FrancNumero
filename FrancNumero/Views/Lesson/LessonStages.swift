@@ -249,10 +249,7 @@ struct ResultView: View {
                     }
 
                     if summary.excuseUsed {
-                        note("A mot d’excuse covered the day you missed, so your run survived.")
-                    }
-                    if summary.excuseEarned {
-                        note("You earned a mot d’excuse. It covers one missed day.")
+                        note("A streak freeze (a mot d’excuse) covered the day you missed, so your run survived.")
                     }
 
                     if let level = summary.leveledUpTo {

@@ -20,7 +20,7 @@ struct LessonSummary {
     let guided: Bool
     let newGommettes: [GommetteDef]
     let leveledUpTo: SchoolLevel?
-    let excuseEarned: Bool
+    /// True when a streak freeze covered missed days to save the run.
     let excuseUsed: Bool
     let failed: [Int]
 }
@@ -61,7 +61,9 @@ final class AppStore: ObservableObject {
     /// A number a widget asked to open. The Tableau shows it, then clears this.
     @Published var pendingNumber: Int?
 
-    private static let storageKey = "francnumero.appdata.v1"
+    static let storageKey = "francnumero.appdata.v1"
+    /// Saved data that could not be read is parked here instead of being overwritten.
+    static let unreadableKey = "francnumero.appdata.unreadable"
 
     init() {
         data = Self.load()
@@ -70,12 +72,17 @@ final class AppStore: ObservableObject {
 
     // MARK: Persistence
 
-    private static func load() -> AppData {
-        guard let raw = UserDefaults.standard.data(forKey: storageKey),
-              let decoded = try? JSONDecoder().decode(AppData.self, from: raw) else {
-            return AppData()
+    /// Reads the saved profile. If something is saved but can't be decoded (for example after a
+    /// change to one of the models), the raw bytes are copied to `unreadableKey` before a blank
+    /// profile is returned, so the next save can't destroy the learner's only copy. The first
+    /// unreadable copy is kept; later ones don't replace it.
+    static func load(from defaults: UserDefaults = .standard) -> AppData {
+        guard let raw = defaults.data(forKey: storageKey) else { return AppData() }
+        if let decoded = try? JSONDecoder().decode(AppData.self, from: raw) { return decoded }
+        if defaults.data(forKey: unreadableKey) == nil {
+            defaults.set(raw, forKey: unreadableKey)
         }
-        return decoded
+        return AppData()
     }
 
     private func mutate(_ change: (inout AppData) -> Void) {
@@ -331,7 +338,6 @@ final class AppStore: ObservableObject {
             guided: guided,
             newGommettes: stickers.compactMap { Gommettes.def(for: $0) },
             leveledUpTo: levelAfter != levelBefore ? levelAfter : nil,
-            excuseEarned: false,
             excuseUsed: frozenDays != nil,
             failed: engine.failedNumbers
         )

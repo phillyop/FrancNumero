@@ -379,3 +379,59 @@ final class LargeNumberTests: XCTestCase {
         XCTAssertEqual(LargeNumber.months[11], "décembre")
     }
 }
+
+// MARK: - Saved data
+
+/// A throwaway UserDefaults, so the tests never touch the real app data.
+@MainActor
+final class PersistenceTests: XCTestCase {
+    private func freshDefaults() -> UserDefaults {
+        let name = "FrancNumeroTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        return defaults
+    }
+
+    func testNothingSavedGivesAFreshProfileAndNoBackup() {
+        let defaults = freshDefaults()
+        let data = AppStore.load(from: defaults)
+        XCTAssertFalse(data.hasOnboarded)
+        XCTAssertNil(defaults.data(forKey: AppStore.unreadableKey))
+    }
+
+    func testSavedDataComesBackUnchanged() throws {
+        let defaults = freshDefaults()
+        var saved = AppData()
+        saved.hasOnboarded = true
+        saved.points = 420
+        saved.completedDays = ["2026-11-27", "2026-11-28"]
+        defaults.set(try JSONEncoder().encode(saved), forKey: AppStore.storageKey)
+
+        XCTAssertEqual(AppStore.load(from: defaults), saved)
+        XCTAssertNil(defaults.data(forKey: AppStore.unreadableKey))
+    }
+
+    func testUnreadableDataIsParkedNotLost() {
+        let defaults = freshDefaults()
+        let broken = Data("{\"points\": \"not a number\"}".utf8)
+        defaults.set(broken, forKey: AppStore.storageKey)
+
+        let loaded = AppStore.load(from: defaults)
+        XCTAssertEqual(loaded.points, 0)
+        XCTAssertEqual(defaults.data(forKey: AppStore.unreadableKey), broken)
+    }
+
+    func testAnEarlierBackupIsNeverOverwritten() {
+        let defaults = freshDefaults()
+        let first = Data("{\"points\": \"first\"}".utf8)
+        let second = Data("{\"points\": \"second\"}".utf8)
+
+        defaults.set(first, forKey: AppStore.storageKey)
+        _ = AppStore.load(from: defaults)
+        defaults.set(second, forKey: AppStore.storageKey)
+        _ = AppStore.load(from: defaults)
+
+        XCTAssertEqual(defaults.data(forKey: AppStore.unreadableKey), first)
+    }
+}
