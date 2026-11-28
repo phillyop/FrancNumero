@@ -1,9 +1,6 @@
 import XCTest
 @testable import FrancNumero
 
-// Optional. To run these: File > New > Target > Unit Testing Bundle (name it
-// FrancNumeroTests), then drag this file into that target.
-
 final class FrenchNumberTests: XCTestCase {
     func testTrickyNumbers() {
         let expected: [Int: String] = [
@@ -160,28 +157,225 @@ final class LessonEngineTests: XCTestCase {
     }
 }
 
+// MARK: - Streak
+
+private let testCalendar: Calendar = {
+    var c = Calendar(identifier: .gregorian)
+    c.timeZone = TimeZone(identifier: "UTC")!
+    return c
+}()
+
+private func runState(current: Int = 5, last: String?) -> StreakState {
+    var s = StreakState()
+    s.current = current
+    s.best = current
+    s.lastDay = last
+    return s
+}
+
 final class StreakTests: XCTestCase {
-    func testExcuseNoteCoversOneMissedDay() {
+    private let cal = testCalendar
+
+    func testFirstPageStartsARun() {
+        let update = StreakEngine.complete(StreakState(), today: "2026-10-01", calendar: cal)
+        XCTAssertEqual(update.state.current, 1)
+        XCTAssertEqual(update.state.lastDay, "2026-10-01")
+        XCTAssertTrue(update.increased)
+    }
+
+    func testConsecutiveDaysExtendTheRunAndEarnNothing() {
         var state = StreakState()
         var day = "2026-10-01"
         for _ in 0..<7 {
-            state = StreakEngine.complete(state, today: day).state
-            day = DayKey.adding(1, to: day)
+            state = StreakEngine.complete(state, today: day, calendar: cal).state
+            day = DayKey.adding(1, to: day, calendar: cal)
         }
         XCTAssertEqual(state.current, 7)
-        XCTAssertEqual(state.excuses, 1)
-
-        // Skip a day, come back the next.
-        let result = StreakEngine.complete(state, today: DayKey.adding(1, to: day))
-        XCTAssertEqual(result.state.current, 8)
-        XCTAssertEqual(result.state.excuses, 0)
-        XCTAssertEqual(result.excusedDay, day)
+        XCTAssertEqual(state.best, 7)
+        XCTAssertEqual(state.excuses, 0)   // freezes are a monthly allowance now, not earned
     }
 
-    func testTwoMissedDaysBreakTheRun() {
-        var state = StreakState()
-        state = StreakEngine.complete(state, today: "2026-10-01").state
-        XCTAssertEqual(StreakEngine.displayStreak(state, today: "2026-10-04"), 0)
-        XCTAssertEqual(StreakEngine.complete(state, today: "2026-10-04").state.current, 1)
+    func testSecondPageOnTheSameDayChangesNothing() {
+        let s = runState(last: "2026-10-10")
+        let update = StreakEngine.complete(s, today: "2026-10-10", calendar: cal)
+        XCTAssertEqual(update.state, s)
+        XCTAssertFalse(update.increased)
+    }
+
+    func testAMissedDayWithoutAFreezeRestartsTheRun() {
+        let s = runState(last: "2026-10-10")
+        let update = StreakEngine.complete(s, today: "2026-10-12", calendar: cal)
+        XCTAssertEqual(update.state.current, 1)
+        XCTAssertEqual(update.state.best, 5)
+    }
+
+    func testRunCarriesOnOnceAFreezeMovesLastDayToYesterday() {
+        // The store applies a freeze by moving lastDay up to yesterday, then completes the page.
+        var s = runState(last: "2026-10-10")
+        s.lastDay = "2026-10-12"
+        let update = StreakEngine.complete(s, today: "2026-10-13", calendar: cal)
+        XCTAssertEqual(update.state.current, 6)
+        XCTAssertEqual(update.state.best, 6)
+    }
+
+    func testStatusAndDisplayedStreak() {
+        let s = runState(last: "2026-10-10")
+        XCTAssertEqual(StreakEngine.status(StreakState(), today: "2026-10-10", calendar: cal), .fresh)
+        XCTAssertEqual(StreakEngine.status(s, today: "2026-10-10", calendar: cal), .doneToday)
+        XCTAssertEqual(StreakEngine.status(s, today: "2026-10-11", calendar: cal), .waiting)
+        XCTAssertEqual(StreakEngine.status(s, today: "2026-10-13", calendar: cal), .protected)
+        XCTAssertEqual(StreakEngine.status(s, today: "2026-10-15", calendar: cal), .broken)
+
+        XCTAssertEqual(StreakEngine.displayStreak(s, today: "2026-10-13", calendar: cal), 5)
+        XCTAssertEqual(StreakEngine.displayStreak(s, today: "2026-10-15", calendar: cal), 0)
+    }
+
+    func testRunIsBrokenWhenTheMonthsFreezesAreUsedUp() {
+        let s = runState(last: "2026-10-10")
+        let used = ["2026-10-02", "2026-10-03", "2026-10-04"]
+        XCTAssertEqual(StreakEngine.status(s, today: "2026-10-12", excused: used, calendar: cal), .broken)
+        XCTAssertEqual(StreakEngine.displayStreak(s, today: "2026-10-12", excused: used, calendar: cal), 0)
+    }
+}
+
+final class FreezeRulesTests: XCTestCase {
+    private let cal = testCalendar
+
+    private func cover(_ s: StreakState, _ today: String, _ excused: [String] = []) -> [String]? {
+        FreezeRules.coverableDays(s, today: today, excused: excused, calendar: cal)
+    }
+
+    func testMonthKeyAndAllowance() {
+        XCTAssertEqual(FreezeRules.monthKey("2026-10-30"), "2026-10")
+        XCTAssertEqual(FreezeRules.monthlyAllowance, 3)
+        XCTAssertEqual(FreezeRules.left(inMonth: "2026-10", excused: []), 3)
+        XCTAssertEqual(FreezeRules.left(inMonth: "2026-10", excused: ["2026-10-02", "2026-11-01"]), 2)
+        XCTAssertEqual(FreezeRules.left(inMonth: "2026-10",
+                                        excused: ["2026-10-02", "2026-10-03", "2026-10-04", "2026-10-05"]), 0)
+    }
+
+    func testNothingToCoverWhenNoDayWasMissed() {
+        let s = runState(last: "2026-10-10")
+        XCTAssertNil(cover(s, "2026-10-10"))
+        XCTAssertNil(cover(s, "2026-10-11"))
+    }
+
+    func testCoversOneToThreeMissedDays() {
+        let s = runState(last: "2026-10-10")
+        XCTAssertEqual(cover(s, "2026-10-12"), ["2026-10-11"])
+        XCTAssertEqual(cover(s, "2026-10-13"), ["2026-10-11", "2026-10-12"])
+        XCTAssertEqual(cover(s, "2026-10-14"), ["2026-10-11", "2026-10-12", "2026-10-13"])
+    }
+
+    func testMoreThanThreeMissedDaysEndsTheRun() {
+        let s = runState(last: "2026-10-10")
+        XCTAssertNil(cover(s, "2026-10-15"))
+    }
+
+    func testNoRunMeansNothingToSave() {
+        XCTAssertNil(cover(runState(current: 0, last: "2026-10-10"), "2026-10-12"))
+        XCTAssertNil(cover(runState(last: nil), "2026-10-12"))
+    }
+
+    func testAllowanceRunsOut() {
+        let s = runState(last: "2026-10-10")
+        XCTAssertNil(cover(s, "2026-10-12", ["2026-10-02", "2026-10-03", "2026-10-04"]))
+
+        // Two used, so one is left: one missed day is fine, two are not.
+        let twoUsed = ["2026-10-02", "2026-10-03"]
+        XCTAssertEqual(cover(s, "2026-10-12", twoUsed), ["2026-10-11"])
+        XCTAssertNil(cover(s, "2026-10-13", twoUsed))
+    }
+
+    func testEachMissedDayCountsAgainstItsOwnMonth() {
+        let s = runState(last: "2026-10-30")
+        // Missed: 31 October and 1 November.
+        XCTAssertEqual(cover(s, "2026-11-02"), ["2026-10-31", "2026-11-01"])
+        // October's three are gone, so 31 October can't be covered even though November is untouched.
+        XCTAssertNil(cover(s, "2026-11-02", ["2026-10-05", "2026-10-06", "2026-10-07"]))
+        // Two of October's used leaves one for 31 October, and November has its own.
+        XCTAssertEqual(cover(s, "2026-11-02", ["2026-10-05", "2026-10-06"]), ["2026-10-31", "2026-11-01"])
+    }
+
+    func testADayAlreadyCoveredCostsNothingMore() {
+        let s = runState(last: "2026-10-10")
+        let excused = ["2026-10-11", "2026-10-02", "2026-10-03"]   // October's three, one of them 11 Oct
+        XCTAssertEqual(FreezeRules.left(inMonth: "2026-10", excused: excused), 0)
+        XCTAssertEqual(cover(s, "2026-10-12", excused), ["2026-10-11"])
+    }
+}
+
+// MARK: - Large numbers and scene helpers
+
+final class LargeNumberTests: XCTestCase {
+    func testAgreesWithFrenchNumberForZeroToOneHundred() {
+        for n in 0...100 {
+            XCTAssertEqual(LargeNumber.words(for: n), FrenchNumber.words(for: n), "n = \(n)")
+        }
+    }
+
+    func testHundredsAndThePluralRule() {
+        let expected: [Int: String] = [
+            101: "cent un", 200: "deux cents", 201: "deux cent un", 280: "deux cent quatre-vingts"
+        ]
+        for (number, words) in expected {
+            XCTAssertEqual(LargeNumber.words(for: number), words, "n = \(number)")
+        }
+    }
+
+    func testThousandsNeverTakeAnS() {
+        let expected: [Int: String] = [
+            1000: "mille", 1001: "mille un", 2000: "deux mille",
+            80_000: "quatre-vingt mille", 200_000: "deux cent mille"
+        ]
+        for (number, words) in expected {
+            XCTAssertEqual(LargeNumber.words(for: number), words, "n = \(number)")
+        }
+    }
+
+    func testYears() {
+        XCTAssertEqual(LargeNumber.words(for: 1789), "mille sept cent quatre-vingt-neuf")
+        XCTAssertEqual(LargeNumber.words(for: 1999), "mille neuf cent quatre-vingt-dix-neuf")
+        XCTAssertEqual(LargeNumber.words(for: 2026), "deux mille vingt-six")
+    }
+
+    func testMillionsAndMilliards() {
+        let expected: [Int: String] = [
+            1_000_000: "un million",
+            2_000_000: "deux millions",
+            200_000_000: "deux cents millions",
+            1_080_000: "un million quatre-vingt mille",
+            2_000_080: "deux millions quatre-vingts",
+            1_000_000_000: "un milliard",
+            2_000_000_000: "deux milliards"
+        ]
+        for (number, words) in expected {
+            XCTAssertEqual(LargeNumber.words(for: number), words, "n = \(number)")
+        }
+    }
+
+    func testPhonePairs() {
+        XCTAssertEqual(LargeNumber.pairWords(0), "zéro zéro")
+        XCTAssertEqual(LargeNumber.pairWords(6), "zéro six")
+        XCTAssertEqual(LargeNumber.pairWords(12), "douze")
+        XCTAssertEqual(LargeNumber.pairWords(77), "soixante-dix-sept")
+    }
+
+    func testFeminineForHoursAndMinutes() {
+        XCTAssertEqual(LargeNumber.feminine("un"), "une")
+        XCTAssertEqual(LargeNumber.feminine("vingt et un"), "vingt et une")
+        XCTAssertEqual(LargeNumber.feminine("quarante et un"), "quarante et une")
+        XCTAssertEqual(LargeNumber.feminine("deux"), "deux")
+        XCTAssertEqual(LargeNumber.feminine("soixante et onze"), "soixante et onze")
+    }
+
+    func testDatesAndMonths() {
+        XCTAssertEqual(LargeNumber.dayWords(1), "premier")
+        XCTAssertEqual(LargeNumber.dayWords(2), "deux")
+        XCTAssertEqual(LargeNumber.dayWords(31), "trente et un")
+        XCTAssertEqual(LargeNumber.months.count, 12)
+        XCTAssertEqual(LargeNumber.months[1], "février")
+        XCTAssertEqual(LargeNumber.months[7], "août")
+        XCTAssertEqual(LargeNumber.months[11], "décembre")
     }
 }

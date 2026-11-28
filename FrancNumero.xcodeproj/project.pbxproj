@@ -20,6 +20,13 @@
 			remoteGlobalIDString = FA59551A30941FFE0019DFFF;
 			remoteInfo = FrancNumeroWidgetsExtension;
 		};
+		FAD1D27630BB85EE0038C9FA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000000 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 000000000000000100000000;
+			remoteInfo = FrancNumero;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -40,6 +47,7 @@
 		FA59551D30941FFE0019DFFF /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		FA59551F30941FFE0019DFFF /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		FA595545309422E00019DFFF /* FrancNumeroWidgetsExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FrancNumeroWidgetsExtension.entitlements; sourceTree = "<group>"; };
+		FAD1D27230BB85EE0038C9FA /* FrancNumeroTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FrancNumeroTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -66,6 +74,11 @@
 			path = FrancNumeroWidgets;
 			sourceTree = "<group>";
 		};
+		FAD1D27330BB85EE0038C9FA /* FrancNumeroTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FrancNumeroTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -81,6 +94,11 @@
 				FA59551E30941FFE0019DFFF /* WidgetKit.framework in Frameworks */,
 			);
 		};
+		FAD1D26F30BB85EE0038C9FA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -90,6 +108,7 @@
 				FA595545309422E00019DFFF /* FrancNumeroWidgetsExtension.entitlements */,
 				000000000000000000000010 /* FrancNumero */,
 				FA59552130941FFE0019DFFF /* FrancNumeroWidgets */,
+				FAD1D27330BB85EE0038C9FA /* FrancNumeroTests */,
 				FA59551C30941FFE0019DFFF /* Frameworks */,
 				000000000000000000000020 /* Products */,
 			);
@@ -100,6 +119,7 @@
 			children = (
 				000000000000000000000120 /* FrancNumero.app */,
 				FA59551B30941FFE0019DFFF /* FrancNumeroWidgetsExtension.appex */,
+				FAD1D27230BB85EE0038C9FA /* FrancNumeroTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -156,6 +176,27 @@
 			productReference = FA59551B30941FFE0019DFFF /* FrancNumeroWidgetsExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		FAD1D27130BB85EE0038C9FA /* FrancNumeroTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FAD1D27830BB85EE0038C9FA /* Build configuration list for PBXNativeTarget "FrancNumeroTests" */;
+			buildPhases = (
+				FAD1D26E30BB85EE0038C9FA /* Sources */,
+				FAD1D26F30BB85EE0038C9FA /* Frameworks */,
+				FAD1D27030BB85EE0038C9FA /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				FAD1D27730BB85EE0038C9FA /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				FAD1D27330BB85EE0038C9FA /* FrancNumeroTests */,
+			);
+			name = FrancNumeroTests;
+			productName = FrancNumeroTests;
+			productReference = FAD1D27230BB85EE0038C9FA /* FrancNumeroTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -171,6 +212,10 @@
 					};
 					FA59551A30941FFE0019DFFF = {
 						CreatedOnToolsVersion = 27.1;
+					};
+					FAD1D27130BB85EE0038C9FA = {
+						CreatedOnToolsVersion = 27.1;
+						TestTargetID = 000000000000000100000000;
 					};
 				};
 			};
@@ -190,6 +235,7 @@
 			targets = (
 				000000000000000100000000 /* FrancNumero */,
 				FA59551A30941FFE0019DFFF /* FrancNumeroWidgetsExtension */,
+				FAD1D27130BB85EE0038C9FA /* FrancNumeroTests */,
 			);
 		};
 /* End PBXProject section */
@@ -201,6 +247,11 @@
 			);
 		};
 		FA59551930941FFE0019DFFF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		FAD1D27030BB85EE0038C9FA /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
 			);
@@ -218,6 +269,11 @@
 			files = (
 			);
 		};
+		FAD1D26E30BB85EE0038C9FA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -225,6 +281,11 @@
 			isa = PBXTargetDependency;
 			target = FA59551A30941FFE0019DFFF /* FrancNumeroWidgetsExtension */;
 			targetProxy = FA595529309420000019DFFF /* PBXContainerItemProxy */;
+		};
+		FAD1D27730BB85EE0038C9FA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 000000000000000100000000 /* FrancNumero */;
+			targetProxy = FAD1D27630BB85EE0038C9FA /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -430,7 +491,7 @@
 				INFOPLIST_FILE = FrancNumeroWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FrancNumeroWidgets;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -447,7 +508,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -464,7 +525,7 @@
 				INFOPLIST_FILE = FrancNumeroWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FrancNumeroWidgets;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -481,7 +542,56 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		FAD1D27930BB85EE0038C9FA /* Debug configuration for PBXNativeTarget "FrancNumeroTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = D8F3R7HMD3;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.theoatuah.FrancNumeroTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FrancNumero.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FrancNumero";
+			};
+			name = Debug;
+		};
+		FAD1D27A30BB85EE0038C9FA /* Release configuration for PBXNativeTarget "FrancNumeroTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = D8F3R7HMD3;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.theoatuah.FrancNumeroTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FrancNumero.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FrancNumero";
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
@@ -510,6 +620,14 @@
 			buildConfigurations = (
 				FA59552E309420000019DFFF /* Debug configuration for PBXNativeTarget "FrancNumeroWidgetsExtension" */,
 				FA59552F309420000019DFFF /* Release configuration for PBXNativeTarget "FrancNumeroWidgetsExtension" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		FAD1D27830BB85EE0038C9FA /* Build configuration list for PBXNativeTarget "FrancNumeroTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FAD1D27930BB85EE0038C9FA /* Debug configuration for PBXNativeTarget "FrancNumeroTests" */,
+				FAD1D27A30BB85EE0038C9FA /* Release configuration for PBXNativeTarget "FrancNumeroTests" */,
 			);
 			defaultConfigurationName = Release;
 		};
