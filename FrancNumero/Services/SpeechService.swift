@@ -59,6 +59,14 @@ final class SpeechService {
         }
     }
 
+    /// Says a whole sentence at a chosen speed, for the real-life scenes.
+    func speakSentence(_ text: String, rate: Float) {
+        guard voice != nil else { return }
+        configureSession()
+        synthesizer.stopSpeaking(at: .immediate)
+        enqueue(text, rate: rate, pauseAfter: 0)
+    }
+
     func stop() {
         synthesizer.stopSpeaking(at: .immediate)
     }

@@ -343,6 +343,38 @@ final class AppStore: ObservableObject {
         )
     }
 
+    /// Points for each mark out of 20 on a scene round, so a perfect round is worth 100.
+    static let scenePointsPerMark = 5
+
+    /// Banks a finished scene round. It counts as a page: points, the run, the day's log and stickers.
+    /// (The freeze handling mirrors `completeLesson`.)
+    func completeSceneRound(grade: Int) -> SceneReward {
+        let today = todayKey
+        let isDaily = !completedToday
+        let full = Double(grade * Self.scenePointsPerMark)
+        let earned = Int((full * (isDaily ? 1.0 : 0.5)).rounded())
+
+        let frozenDays = freezeOffer
+        let yesterday = DayKey.adding(-1, to: today)
+
+        mutate { d in
+            d.points += earned
+            if let days = frozenDays {
+                for day in days where !d.excusedDays.contains(day) { d.excusedDays.append(day) }
+                d.streak.lastDay = yesterday
+            }
+            d.streak = StreakEngine.complete(d.streak, today: today).state
+            if !d.completedDays.contains(today) { d.completedDays.append(today) }
+            d.sessions.append(SessionLog(day: today, grade: grade, points: earned, torn: false, guided: false))
+            Self.trim(&d)
+            _ = Self.awardGommettes(&d, today: today, grade: grade, rebound: false)
+        }
+
+        scheduleNotifications()
+        refreshWidgets()
+        return SceneReward(grade: grade, points: earned, isDaily: isDaily, streak: data.streak.current)
+    }
+
     private static func advanceUnlocks(_ d: inout AppData) {
         while d.unlockedCount < Curriculum.chapters.count,
               Curriculum.isCleared(Curriculum.chapters[d.unlockedCount - 1], records: d.records) {

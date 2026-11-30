@@ -435,3 +435,329 @@ final class PersistenceTests: XCTestCase {
         XCTAssertEqual(defaults.data(forKey: AppStore.unreadableKey), first)
     }
 }
+
+// MARK: - Scenes: Au téléphone
+
+/// A repeatable random generator, so generated rounds can be tested.
+struct SeededGenerator: RandomNumberGenerator {
+    private var state: UInt64
+
+    init(seed: UInt64) { state = seed }
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+}
+
+final class PhoneSceneTests: XCTestCase {
+    private func context(limit: Int, weight: @escaping (Int) -> Double = { _ in 1 }) -> SceneFactory.Context {
+        SceneFactory.Context(limit: limit, weight: weight)
+    }
+
+    private func round(seed: UInt64, limit: Int = 99,
+                       weight: @escaping (Int) -> Double = { _ in 1 }) -> [SceneItem] {
+        var rng = SeededGenerator(seed: seed)
+        return SceneFactory.items(kind: .phone, context: context(limit: limit, weight: weight), using: &rng)
+    }
+
+    func testARoundIsFiveNumbersOfFivePairs() {
+        let items = round(seed: 1)
+        XCTAssertEqual(items.count, 5)
+        for item in items {
+            XCTAssertEqual(item.answers.count, 5)
+            XCTAssertTrue(item.answers.allSatisfy { $0.count == 2 })
+            XCTAssertEqual(item.lengths, [2, 2, 2, 2, 2])
+            XCTAssertEqual(item.chunks.count, 5)
+            XCTAssertEqual(item.numbers.count, 5)
+        }
+    }
+
+    func testNumbersStartWithARealFrenchPrefix() {
+        for seed in 1...20 {
+            for item in round(seed: UInt64(seed)) {
+                XCTAssertTrue(["01", "02", "03", "04", "05", "06", "07", "09"].contains(item.answers[0]),
+                              item.answers[0])
+            }
+        }
+    }
+
+    func testPairsNeverGoAboveWhatTheLearnerHasUnlocked() {
+        for seed in 1...30 {
+            for item in round(seed: UInt64(seed), limit: 39) {
+                for pair in item.answers.dropFirst() {
+                    XCTAssertLessThanOrEqual(Int(pair) ?? 100, 39, pair)
+                }
+            }
+        }
+    }
+
+    func testAPairNeverRepeatsWithinOneNumber() {
+        for seed in 1...30 {
+            for item in round(seed: UInt64(seed)) {
+                XCTAssertEqual(Set(item.answers).count, 5)
+            }
+        }
+    }
+
+    func testTheSentenceSaysEveryPairInWords() {
+        for item in round(seed: 7) {
+            for chunk in item.chunks {
+                XCTAssertTrue(item.spoken.contains(chunk.words), "\(chunk.words) in \(item.spoken)")
+            }
+            XCTAssertFalse(item.spoken.contains("{n}"))
+        }
+    }
+
+    func testPairsAreSpokenTheFrenchWay() {
+        let item = PhoneScene.item(frame: PhoneScene.frames[0], pairs: [6, 12, 34, 77, 98])
+        XCTAssertEqual(item.answers, ["06", "12", "34", "77", "98"])
+        XCTAssertEqual(item.chunks.map { $0.words },
+                       ["zéro six", "douze", "trente-quatre", "soixante-dix-sept", "quatre-vingt-dix-huit"])
+        XCTAssertEqual(item.numbers, [nil, 12, 34, 77, 98])
+    }
+
+    func testNumbersBelowTenAreNotRecordedAsMastery() {
+        for item in round(seed: 3) {
+            for (answer, number) in zip(item.answers, item.numbers) {
+                let value = Int(answer) ?? 0
+                XCTAssertEqual(number, value >= 10 ? value : nil)
+            }
+        }
+    }
+
+    func testTheSameSeedGivesTheSameRound() {
+        XCTAssertEqual(round(seed: 42), round(seed: 42))
+        XCTAssertNotEqual(round(seed: 42), round(seed: 43))
+    }
+
+    func testWeakNumbersComeUpMoreOften() {
+        var withWeak = 0
+        var withoutWeak = 0
+        for seed in 1...40 {
+            for item in round(seed: UInt64(seed), weight: { $0 == 77 ? 50 : 1 }) where item.answers.contains("77") {
+                withWeak += 1
+            }
+            for item in round(seed: UInt64(seed)) where item.answers.contains("77") {
+                withoutWeak += 1
+            }
+        }
+        XCTAssertGreaterThan(withWeak, withoutWeak * 3)
+    }
+}
+
+final class SceneRoundTests: XCTestCase {
+    private func item(_ answers: [String]) -> SceneItem {
+        let numbers: [Int?] = answers.map { (a: String) -> Int? in
+            let n = Int(a) ?? 0
+            return n >= 10 ? n : nil
+        }
+        return SceneItem(kind: .phone, context: "c", spoken: "s", answers: answers,
+                         chunks: answers.map { SceneChunk(text: $0, words: $0) }, numbers: numbers)
+    }
+
+    private func typed(_ answers: [String]) -> PadState {
+        var pad = PadState(lengths: answers.map { $0.count })
+        for answer in answers {
+            for character in answer {
+                pad.digit(Int(String(character)) ?? 0)
+            }
+        }
+        return pad
+    }
+
+    private let phone = ["06", "12", "34", "56", "78"]
+
+    func testDigitsFillTheBoxesInOrder() {
+        var pad = PadState(lengths: [2, 2])
+        pad.digit(1); pad.digit(2); pad.digit(3)
+        XCTAssertEqual(pad.entries, ["12", "3"])
+        XCTAssertEqual(pad.activeSlot, 1)
+        XCTAssertFalse(pad.isComplete)
+        pad.digit(4)
+        XCTAssertTrue(pad.isComplete)
+        XCTAssertNil(pad.activeSlot)
+        pad.digit(9)                                  // nothing left to fill
+        XCTAssertEqual(pad.entries, ["12", "34"])
+    }
+
+    func testBackspaceStepsBackThroughTheBoxes() {
+        var pad = PadState(lengths: [2, 2])
+        pad.digit(1); pad.digit(2); pad.digit(3)
+        pad.backspace()
+        XCTAssertEqual(pad.entries, ["12", ""])
+        pad.backspace()
+        XCTAssertEqual(pad.entries, ["1", ""])
+        pad.backspace(); pad.backspace()              // the second one has nothing to remove
+        XCTAssertEqual(pad.entries, ["", ""])
+    }
+
+    func testAnEmptyPadIsNeverComplete() {
+        XCTAssertFalse(PadState(lengths: []).isComplete)
+    }
+
+    func testAPerfectAnswerIsWorthFourMarks() {
+        var round = SceneRound(kind: .phone, tier: 2, items: [item(phone)])
+        let grade = round.submit(typed(phone))
+        XCTAssertEqual(grade?.marks, 4)
+        XCTAssertEqual(grade?.isCorrect, true)
+        XCTAssertEqual(grade?.helped, false)
+    }
+
+    func testPartialCreditForFourPairsOfFive() {
+        var round = SceneRound(kind: .phone, tier: 2, items: [item(phone)])
+        var answer = phone
+        answer[3] = "65"
+        let grade = round.submit(typed(answer))
+        XCTAssertEqual(grade?.slotOK, [true, true, true, false, true])
+        XCTAssertEqual(grade?.marks, 3)
+        XCTAssertEqual(grade?.isCorrect, false)
+    }
+
+    func testAWrongAnswerIsWorthNothing() {
+        var round = SceneRound(kind: .phone, tier: 2, items: [item(phone)])
+        let grade = round.submit(typed(["01", "01", "01", "01", "01"]))
+        XCTAssertEqual(grade?.marks, 0)
+    }
+
+    func testEachPardonCostsAMarkAndThereAreTwo() {
+        var round = SceneRound(kind: .phone, tier: 2, items: [item(phone)])
+        XCTAssertTrue(round.askPardon())
+        XCTAssertEqual(round.pardonsLeft, 1)
+        XCTAssertTrue(round.askPardon())
+        XCTAssertFalse(round.askPardon())
+        let grade = round.submit(typed(phone))
+        XCTAssertEqual(grade?.marks, 2)
+        XCTAssertEqual(grade?.isCorrect, true)
+        XCTAssertEqual(grade?.helped, true)
+    }
+
+    func testShowingTheWordsCapsTheItemAtOneMark() {
+        var round = SceneRound(kind: .phone, tier: 2, items: [item(phone)])
+        round.peek()
+        XCTAssertEqual(round.submit(typed(phone))?.marks, 1)
+    }
+
+    func testTheVoiceSlowsWithEachPardonButNotBelowTheFloor() {
+        var round = SceneRound(kind: .phone, tier: 3, items: [item(phone)])
+        let start = round.rate
+        XCTAssertEqual(start, SceneTier.rate(3))
+        _ = round.askPardon()
+        XCTAssertLessThan(round.rate, start)
+        _ = round.askPardon()
+        XCTAssertGreaterThanOrEqual(round.rate, SceneTier.Tuning.floor)
+        XCTAssertLessThan(SceneTier.rate(1), SceneTier.rate(2))
+        XCTAssertLessThan(SceneTier.rate(2), SceneTier.rate(3))
+    }
+
+    func testYouCannotMoveOnBeforeAnswering() {
+        var round = SceneRound(kind: .phone, tier: 1, items: [item(phone), item(phone)])
+        round.next()
+        XCTAssertEqual(round.index, 0)
+        XCTAssertNil(round.submit(PadState(lengths: [2, 2, 2, 2, 2])))   // incomplete pad
+        XCTAssertNotNil(round.submit(typed(phone)))
+        XCTAssertNil(round.submit(typed(phone)))                         // already answered
+        round.next()
+        XCTAssertEqual(round.index, 1)
+        XCTAssertEqual(round.pardonsUsed, 0)
+        XCTAssertFalse(round.peeked)
+    }
+
+    func testAPerfectRoundIsTwentyOutOfTwenty() {
+        var round = SceneRound(kind: .phone, tier: 1, items: Array(repeating: item(phone), count: 5))
+        while !round.isFinished {
+            _ = round.submit(typed(phone))
+            round.next()
+        }
+        XCTAssertEqual(round.grade, 20)
+        XCTAssertTrue(round.passed)
+    }
+
+    func testPassMarkIsFifteen() {
+        func play(marksPerItem pardons: Int) -> SceneRound {
+            var round = SceneRound(kind: .phone, tier: 1, items: Array(repeating: item(phone), count: 5))
+            while !round.isFinished {
+                for _ in 0..<pardons { _ = round.askPardon() }
+                _ = round.submit(typed(phone))
+                round.next()
+            }
+            return round
+        }
+        let onePardonEach = play(marksPerItem: 1)     // 3 marks each: 15 of 20
+        XCTAssertEqual(onePardonEach.grade, 15)
+        XCTAssertTrue(onePardonEach.passed)
+        let twoPardonsEach = play(marksPerItem: 2)    // 2 marks each: 10 of 20
+        XCTAssertEqual(twoPardonsEach.grade, 10)
+        XCTAssertFalse(twoPardonsEach.passed)
+    }
+}
+
+final class SceneDataTests: XCTestCase {
+    func testLentIsAlwaysOpen() {
+        XCTAssertEqual(SceneData().unlockedTier(for: .phone), 1)
+    }
+
+    func testPassingASpeedOpensTheNext() {
+        var data = SceneData()
+        XCTAssertFalse(data.record(kind: .phone, tier: 1, grade: 14, day: "2026-11-28"))
+        XCTAssertEqual(data.unlockedTier(for: .phone), 1)
+
+        XCTAssertTrue(data.record(kind: .phone, tier: 1, grade: 15, day: "2026-11-28"))
+        XCTAssertEqual(data.unlockedTier(for: .phone), 2)
+
+        // Passing it again opens nothing new.
+        XCTAssertFalse(data.record(kind: .phone, tier: 1, grade: 19, day: "2026-11-29"))
+
+        XCTAssertTrue(data.record(kind: .phone, tier: 2, grade: 16, day: "2026-11-29"))
+        XCTAssertEqual(data.unlockedTier(for: .phone), 3)
+
+        // Rapide is the last speed, so there is nothing after it to open.
+        XCTAssertFalse(data.record(kind: .phone, tier: 3, grade: 20, day: "2026-11-30"))
+        XCTAssertEqual(data.unlockedTier(for: .phone), 3)
+    }
+
+    func testTheBestMarkIsKeptAndRoundsAreCounted() {
+        var data = SceneData()
+        _ = data.record(kind: .phone, tier: 1, grade: 18, day: "2026-11-28")
+        _ = data.record(kind: .phone, tier: 1, grade: 9, day: "2026-11-29")
+        let progress = data.progress[SceneKind.phone.rawValue]
+        XCTAssertEqual(progress?.best, [18, 0, 0])
+        XCTAssertEqual(progress?.rounds, 2)
+        XCTAssertEqual(progress?.lastDay, "2026-11-29")
+    }
+}
+
+@MainActor
+final class SceneStoreTests: XCTestCase {
+    private func freshDefaults() -> UserDefaults {
+        let name = "FrancNumeroTests.scenes.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        return defaults
+    }
+
+    func testProgressSurvivesRelaunch() {
+        let defaults = freshDefaults()
+        let store = SceneStore(defaults: defaults)
+        XCTAssertTrue(store.record(kind: .phone, tier: 1, grade: 17, day: "2026-11-28"))
+        XCTAssertEqual(store.unlockedTier(for: .phone), 2)
+
+        let reopened = SceneStore(defaults: defaults)
+        XCTAssertEqual(reopened.unlockedTier(for: .phone), 2)
+        XCTAssertEqual(reopened.progress(for: .phone).best, [17, 0, 0])
+    }
+
+    func testUnreadableSceneDataIsParkedNotLost() {
+        let defaults = freshDefaults()
+        let broken = Data("{\"progress\": 5}".utf8)
+        defaults.set(broken, forKey: SceneStore.storageKey)
+
+        let store = SceneStore(defaults: defaults)
+        XCTAssertEqual(store.unlockedTier(for: .phone), 1)
+        XCTAssertEqual(defaults.data(forKey: SceneStore.unreadableKey), broken)
+    }
+}

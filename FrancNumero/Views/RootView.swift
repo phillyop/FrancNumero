@@ -14,6 +14,9 @@ struct RootView: View {
                 TableauView()
                     .tabItem { Label("Tableau", systemImage: "square.grid.3x3.fill") }
                     .tag(1)
+                ScenesView()
+                    .tabItem { Label("Scènes", systemImage: "bubble.left.and.bubble.right.fill") }
+                    .tag(3)
                 CahierView()
                     .tabItem { Label("Cahier", systemImage: "books.vertical.fill") }
                     .tag(2)
