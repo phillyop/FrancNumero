@@ -57,7 +57,7 @@ struct ScenesView: View {
             Text("Bientôt")
                 .font(Typeface.hand(24, relativeTo: .title3))
                 .foregroundStyle(Palette.pen)
-            Text("Prices at the till, dates, the 24-hour clock and famous years.")
+            Text("Dates, the 24-hour clock and famous years.")
                 .font(Typeface.serif(.callout).italic())
                 .foregroundStyle(Palette.inkMuted)
         }

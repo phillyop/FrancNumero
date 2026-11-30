@@ -1,5 +1,32 @@
 # Changelog
 
+## Round 5: Scènes (real-life numbers)
+
+A new **Scènes** tab. Each scene is audio first: a French voice says a number inside a real sentence and you write it
+down. Details are in the README ("Scènes").
+
+- **Au téléphone:** phone numbers in pairs, five pair boxes.
+- **À la caisse:** prices from a baguette to the rent. A till-style pad takes euros, a comma and two digits of centimes.
+  Hundreds (rents, train fares) wait until all of 0 to 100 is unlocked.
+- Three speeds (Lent, Normal, Rapide), 15 out of 20 to open the next. "Pardon ?" replays slower and costs a mark.
+- A round counts as a page (points, run, log) and feeds your number mastery.
+- New number engine, `LargeNumber.swift`, spells any number up to 10^18 (*deux cents*, *deux cent un*, *deux cent mille*).
+  In French, *billion* means 10^12.
+- Scene progress is saved separately from your main profile.
+
+## Round 4: streak freezes, safer saves, tests
+
+- **Streak freezes** replace "earn a mot d'excuse every 7 days". You get **three free per calendar month**. Each covers
+  one missed day, up to three missed days in a row, and each missed day counts against its own month. When you come
+  back, Today shows **Use a freeze** or **Let it go**. If you ignore the card and write a page, the freeze is applied
+  for you.
+- **Saved data is protected.** If the saved profile can't be read (for example after a change to a model), a copy is
+  parked under a separate key instead of being overwritten by a blank profile. The same applies to the Scènes data.
+- **Widget extension:** now its own target (`FrancNumeroWidgets/`), with its deployment target set to iOS 17 and iPhone only.
+- **Unit tests** now run in Xcode (a Unit Testing Bundle target): lesson rules, streaks and freezes, number spelling,
+  saved-data safety and the scene rules.
+- Removed the dead "you earned a mot d'excuse" code.
+
 ## Round 3: widgets
 
 Three widgets covering the Home Screen and Lock Screen. Setup is in **WIDGETS.md**.

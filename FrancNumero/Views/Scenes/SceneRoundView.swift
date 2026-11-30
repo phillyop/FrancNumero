@@ -45,12 +45,12 @@ struct SceneRoundView: View {
 
     private func start() {
         let records = store.data.records
-        let limit = min(99, store.unlockedNumbers.last ?? 19)
+        let limit = store.unlockedNumbers.last ?? 19
         let context = SceneFactory.Context(limit: limit, weight: { Self.weight(records, $0) })
         let items = SceneFactory.items(kind: request.kind, context: context)
         let fresh = SceneRound(kind: request.kind, tier: request.tier, items: items)
         round = fresh
-        pad = PadState(lengths: fresh.current?.lengths ?? [])
+        pad = PadState(layout: fresh.current?.layout ?? .slots([]))
         answer = nil
         reward = nil
         openedTier = false
@@ -110,7 +110,7 @@ struct SceneRoundView: View {
         if current.isFinished {
             finish(current)
         } else {
-            pad = PadState(lengths: current.current?.lengths ?? [])
+            pad = PadState(layout: current.current?.layout ?? .slots([]))
             play()
         }
     }
@@ -131,11 +131,14 @@ struct SceneRoundView: View {
                     header(item)
                     listenRow(round)
                     if showsWords(round) { wordsBlock(item) }
-                    PairPadView(item: item, pad: pad, answer: answer)
+                    padView(item)
                     if answer == nil {
                         SceneKeypad(
+                            showsComma: item.kind == .price,
+                            commaEnabled: pad.acceptsComma,
                             onDigit: { pad.digit($0) },
-                            onBackspace: { pad.backspace() }
+                            onBackspace: { pad.backspace() },
+                            onComma: { pad.comma() }
                         )
                     } else {
                         feedback(round, item)
@@ -242,6 +245,16 @@ struct SceneRoundView: View {
             .font(Typeface.serif(.title3).italic())
             .foregroundStyle(Palette.inkMuted)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private func padView(_ item: SceneItem) -> some View {
+        switch item.layout {
+        case .slots:
+            PairPadView(item: item, pad: pad, answer: answer)
+        case .price:
+            PricePadView(item: item, pad: pad, answer: answer)
+        }
     }
 
     // MARK: Feedback

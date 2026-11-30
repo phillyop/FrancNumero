@@ -2,22 +2,25 @@ import Foundation
 
 // MARK: - Scene kinds and speed levels
 
-/// One real-life situation. Only the phone scene exists so far; the others (prices, dates, time,
-/// years) will be added as new cases, each with its own generator in `SceneFactory`.
+/// One real-life situation. Phone numbers and prices exist so far; the others (dates, time, years)
+/// will be added as new cases, each with its own generator in `SceneFactory`.
 enum SceneKind: String, CaseIterable, Codable, Identifiable {
     case phone
+    case price
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .phone: return "Au téléphone"
+        case .price: return "À la caisse"
         }
     }
 
     var gloss: String {
         switch self {
         case .phone: return "On the phone"
+        case .price: return "At the till"
         }
     }
 
@@ -25,6 +28,7 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
     var specimen: String {
         switch self {
         case .phone: return "06 12 34 56 78"
+        case .price: return "12,50 €"
         }
     }
 
@@ -32,12 +36,15 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .phone:
             return "Someone reads you their number the French way: in pairs, at speed. Listen, then write it down."
+        case .price:
+            return "The price comes inside a sentence, from a baguette to the rent. Write it down: euros, a comma, centimes."
         }
     }
 
     var verb: String {
         switch self {
         case .phone: return "Écouter un numéro"
+        case .price: return "Écouter un prix"
         }
     }
 
@@ -45,12 +52,14 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
     var minimumUnlocked: Int {
         switch self {
         case .phone: return 19
+        case .price: return 19
         }
     }
 
     var lockReason: String {
         switch self {
         case .phone: return "Opens once you’ve unlocked 11 to 19."
+        case .price: return "Opens once you’ve unlocked 11 to 19."
         }
     }
 }
@@ -110,38 +119,105 @@ struct SceneItem: Equatable {
     /// The number in each box when it is 10 to 99, so practice can feed the mastery chart.
     /// Nil where a box holds 0 to 9.
     let numbers: [Int?]
-
-    var lengths: [Int] { answers.map { $0.count } }
+    /// What the answer pad looks like for this item.
+    let layout: PadState.Layout
 }
 
 // MARK: - Answer pad
 
-/// The answer boxes and what has been typed into them. Digits fill the boxes in order.
+/// The answer boxes and what has been typed into them.
 struct PadState: Equatable {
-    let lengths: [Int]
+    enum Layout: Equatable {
+        /// Fixed boxes, each taking this many digits (a phone number is five pairs).
+        case slots([Int])
+        /// A price: euros (up to `maxEuros` digits), a comma, then exactly two digits of centimes.
+        /// Typing no comma means no centimes (12 is 12,00).
+        case price(maxEuros: Int)
+    }
+
+    let layout: Layout
     private(set) var entries: [String]
+    private(set) var hasComma = false
+
+    init(layout: Layout) {
+        self.layout = layout
+        switch layout {
+        case .slots(let lengths): entries = lengths.map { _ in "" }
+        case .price: entries = ["", ""]
+        }
+    }
 
     init(lengths: [Int]) {
-        self.lengths = lengths
-        self.entries = lengths.map { _ in "" }
+        self.init(layout: .slots(lengths))
     }
 
-    /// The box being filled: the first one that isn't full. Nil when every box is full.
+    /// The box being filled. Nil when every box is full.
     var activeSlot: Int? {
-        lengths.indices.first { entries[$0].count < lengths[$0] }
+        switch layout {
+        case .slots(let lengths):
+            return lengths.indices.first { entries[$0].count < lengths[$0] }
+        case .price:
+            if !hasComma { return 0 }
+            return entries[1].count < 2 ? 1 : nil
+        }
     }
 
-    var isComplete: Bool { !lengths.isEmpty && activeSlot == nil }
+    var isComplete: Bool {
+        switch layout {
+        case .slots(let lengths):
+            return !lengths.isEmpty && activeSlot == nil
+        case .price:
+            return !entries[0].isEmpty && (!hasComma || entries[1].count == 2)
+        }
+    }
+
+    /// The answer as the grader reads it. A price typed without a comma has no centimes.
+    var values: [String] {
+        switch layout {
+        case .slots: return entries
+        case .price: return [entries[0], hasComma ? entries[1] : "00"]
+        }
+    }
+
+    /// Whether the comma key does anything right now.
+    var acceptsComma: Bool {
+        if case .price = layout { return !entries[0].isEmpty && !hasComma }
+        return false
+    }
 
     mutating func digit(_ value: Int) {
-        guard (0...9).contains(value), let slot = activeSlot else { return }
-        entries[slot].append(String(value))
+        guard (0...9).contains(value) else { return }
+        switch layout {
+        case .slots:
+            guard let slot = activeSlot else { return }
+            entries[slot].append(String(value))
+        case .price(let maxEuros):
+            if hasComma {
+                if entries[1].count < 2 { entries[1].append(String(value)) }
+            } else if entries[0].count < maxEuros, !(entries[0].isEmpty && value == 0) {
+                entries[0].append(String(value))
+            }
+        }
     }
 
-    /// Removes the last digit typed, stepping back into the previous box when needed.
+    mutating func comma() {
+        guard acceptsComma else { return }
+        hasComma = true
+    }
+
+    /// Removes the last thing typed: a digit, or the comma once the centimes are empty.
     mutating func backspace() {
-        guard let slot = entries.indices.last(where: { !entries[$0].isEmpty }) else { return }
-        entries[slot].removeLast()
+        switch layout {
+        case .slots:
+            guard let slot = entries.indices.last(where: { !entries[$0].isEmpty }) else { return }
+            entries[slot].removeLast()
+        case .price:
+            if hasComma {
+                if entries[1].isEmpty { hasComma = false } else { entries[1].removeLast() }
+            } else if !entries[0].isEmpty {
+                entries[0].removeLast()
+            }
+        }
     }
 }
 
@@ -211,8 +287,9 @@ struct SceneRound: Equatable {
     /// Checks the pad against the current item. Nil if there is nothing to check yet.
     mutating func submit(_ pad: PadState) -> SceneGrade? {
         guard let item = current, !hasAnswered, pad.isComplete else { return nil }
+        let typed = pad.values
         let ok: [Bool] = item.answers.indices.map { slot in
-            pad.entries.indices.contains(slot) && pad.entries[slot] == item.answers[slot]
+            typed.indices.contains(slot) && typed[slot] == item.answers[slot]
         }
         let right = ok.filter { $0 }.count
         var marks = (Self.marksPerItem * right) / max(1, ok.count)

@@ -470,7 +470,7 @@ final class PhoneSceneTests: XCTestCase {
         for item in items {
             XCTAssertEqual(item.answers.count, 5)
             XCTAssertTrue(item.answers.allSatisfy { $0.count == 2 })
-            XCTAssertEqual(item.lengths, [2, 2, 2, 2, 2])
+            XCTAssertEqual(item.layout, .slots([2, 2, 2, 2, 2]))
             XCTAssertEqual(item.chunks.count, 5)
             XCTAssertEqual(item.numbers.count, 5)
         }
@@ -556,7 +556,8 @@ final class SceneRoundTests: XCTestCase {
             return n >= 10 ? n : nil
         }
         return SceneItem(kind: .phone, context: "c", spoken: "s", answers: answers,
-                         chunks: answers.map { SceneChunk(text: $0, words: $0) }, numbers: numbers)
+                         chunks: answers.map { SceneChunk(text: $0, words: $0) }, numbers: numbers,
+                         layout: .slots(answers.map { $0.count }))
     }
 
     private func typed(_ answers: [String]) -> PadState {
@@ -759,5 +760,224 @@ final class SceneStoreTests: XCTestCase {
         let store = SceneStore(defaults: defaults)
         XCTAssertEqual(store.unlockedTier(for: .phone), 1)
         XCTAssertEqual(defaults.data(forKey: SceneStore.unreadableKey), broken)
+    }
+}
+
+// MARK: - Scenes: À la caisse
+
+final class PricePadTests: XCTestCase {
+    func testEurosThenACommaThenTwoDigitsOfCentimes() {
+        var pad = PadState(layout: .price(maxEuros: 2))
+        XCTAssertFalse(pad.isComplete)
+        pad.digit(1); pad.digit(2)
+        XCTAssertTrue(pad.isComplete)                 // 12 with no comma means 12,00
+        XCTAssertEqual(pad.values, ["12", "00"])
+        XCTAssertTrue(pad.acceptsComma)
+
+        pad.comma()
+        XCTAssertFalse(pad.isComplete)                // after a comma the centimes are needed
+        pad.digit(5)
+        XCTAssertFalse(pad.isComplete)
+        pad.digit(0)
+        XCTAssertTrue(pad.isComplete)
+        XCTAssertEqual(pad.values, ["12", "50"])
+
+        pad.digit(9)                                  // a third centime digit is ignored
+        XCTAssertEqual(pad.values, ["12", "50"])
+    }
+
+    func testEurosAreLimitedAndNeverStartWithZero() {
+        var pad = PadState(layout: .price(maxEuros: 2))
+        pad.digit(0)
+        XCTAssertEqual(pad.entries[0], "")
+        pad.digit(1); pad.digit(2); pad.digit(3)
+        XCTAssertEqual(pad.entries[0], "12")
+
+        var rent = PadState(layout: .price(maxEuros: 4))
+        for d in [1, 2, 0, 0, 5] { rent.digit(d) }
+        XCTAssertEqual(rent.entries[0], "1200")
+    }
+
+    func testTheCommaNeedsEurosFirstAndWorksOnce() {
+        var pad = PadState(layout: .price(maxEuros: 2))
+        pad.comma()
+        XCTAssertFalse(pad.hasComma)
+        pad.digit(5)
+        pad.comma()
+        XCTAssertTrue(pad.hasComma)
+        XCTAssertFalse(pad.acceptsComma)
+        pad.comma()
+        XCTAssertTrue(pad.hasComma)
+    }
+
+    func testBackspaceRemovesCentimesThenTheCommaThenEuros() {
+        var pad = PadState(layout: .price(maxEuros: 2))
+        pad.digit(1); pad.digit(2); pad.comma(); pad.digit(5)
+        pad.backspace()
+        XCTAssertEqual(pad.entries, ["12", ""])
+        XCTAssertTrue(pad.hasComma)
+        pad.backspace()
+        XCTAssertFalse(pad.hasComma)
+        pad.backspace()
+        XCTAssertEqual(pad.entries, ["1", ""])
+        pad.backspace(); pad.backspace()
+        XCTAssertEqual(pad.entries, ["", ""])
+    }
+
+    func testPhonePadsHaveNoComma() {
+        var pad = PadState(lengths: [2, 2])
+        pad.digit(1)
+        XCTAssertFalse(pad.acceptsComma)
+        pad.comma()
+        XCTAssertFalse(pad.hasComma)
+    }
+}
+
+final class PriceSceneTests: XCTestCase {
+    private let plain = PriceScene.Frame(french: "{p}", context: "c", euros: 1...2000, hundreds: false)
+    private let big = PriceScene.Frame(french: "{p}", context: "c", euros: 100...2000, hundreds: true)
+
+    private func said(_ euros: Int, _ cents: Int) -> String {
+        PriceScene.item(frame: plain, euros: euros, cents: cents).spoken
+    }
+
+    private func round(seed: UInt64, limit: Int) -> [SceneItem] {
+        var rng = SeededGenerator(seed: seed)
+        return SceneFactory.items(kind: .price, context: SceneFactory.Context(limit: limit), using: &rng)
+    }
+
+    func testPricesAreSpokenTheFrenchWay() {
+        XCTAssertEqual(said(12, 50), "douze euros cinquante")
+        XCTAssertEqual(said(1, 10), "un euro dix")
+        XCTAssertEqual(said(2, 5), "deux euros cinq")
+        XCTAssertEqual(said(21, 0), "vingt et un euros")
+        XCTAssertEqual(said(80, 0), "quatre-vingts euros")
+        XCTAssertEqual(said(5, 80), "cinq euros quatre-vingts")
+        XCTAssertEqual(said(71, 99), "soixante et onze euros quatre-vingt-dix-neuf")
+        XCTAssertEqual(said(200, 0), "deux cents euros")
+        XCTAssertEqual(said(650, 0), "six cent cinquante euros")
+        XCTAssertEqual(said(1200, 0), "mille deux cents euros")
+    }
+
+    func testAnItemCarriesItsAnswerChunksAndMasteryNumbers() {
+        let item = PriceScene.item(frame: plain, euros: 12, cents: 50)
+        XCTAssertEqual(item.answers, ["12", "50"])
+        XCTAssertEqual(item.numbers, [12, 50])
+        XCTAssertEqual(item.chunks.map { $0.words }, ["douze euros", "cinquante"])
+        XCTAssertEqual(item.layout, .price(maxEuros: 2))
+
+        let small = PriceScene.item(frame: plain, euros: 5, cents: 5)
+        XCTAssertEqual(small.answers, ["5", "05"])
+        XCTAssertEqual(small.numbers, [nil, nil])           // 0 to 9 are not tracked
+
+        let rent = PriceScene.item(frame: big, euros: 650, cents: 0)
+        XCTAssertEqual(rent.answers, ["650", "00"])
+        XCTAssertEqual(rent.numbers, [nil, nil])
+        XCTAssertEqual(rent.chunks.count, 1)                // no centimes to explain
+        XCTAssertEqual(rent.layout, .price(maxEuros: 4))
+    }
+
+    func testARoundIsFiveDifferentSituations() {
+        for limit in [19, 39, 99, 100] {
+            for seed in 1...15 {
+                let items = round(seed: UInt64(seed), limit: limit)
+                XCTAssertEqual(items.count, 5, "limit \(limit)")
+                XCTAssertEqual(Set(items.map { $0.context }).count, 5, "limit \(limit)")
+            }
+        }
+    }
+
+    func testPricesStayWithinWhatTheLearnerHasUnlocked() {
+        for seed in 1...30 {
+            for item in round(seed: UInt64(seed), limit: 39) {
+                XCTAssertLessThanOrEqual(Int(item.answers[0]) ?? 1000, 39)
+                XCTAssertLessThanOrEqual(Int(item.answers[1]) ?? 1000, 39)
+            }
+        }
+    }
+
+    func testNoHundredsUntilAllOfZeroToOneHundredIsUnlocked() {
+        for seed in 1...30 {
+            for item in round(seed: UInt64(seed), limit: 99) {
+                XCTAssertLessThanOrEqual(Int(item.answers[0]) ?? 1000, 99)
+            }
+        }
+    }
+
+    func testEveryRoundHasOneRentOrFareOnceHundredsAreOpen() {
+        for seed in 1...30 {
+            let items = round(seed: UInt64(seed), limit: 100)
+            let large = items.filter { (Int($0.answers[0]) ?? 0) >= 100 }
+            XCTAssertEqual(large.count, 1)
+            XCTAssertEqual(large.first?.answers[1], "00")
+            XCTAssertEqual(large.first?.layout, .price(maxEuros: 4))
+        }
+    }
+
+    func testCentimesAreRealisticAndSometimesAbsent() {
+        var withCents = 0
+        var without = 0
+        for seed in 1...40 {
+            for item in round(seed: UInt64(seed), limit: 99) {
+                let cents = Int(item.answers[1]) ?? -1
+                XCTAssertTrue(PriceScene.centsPool.contains(cents) || cents == 0, "\(cents)")
+                if cents == 0 { without += 1 } else { withCents += 1 }
+            }
+        }
+        XCTAssertGreaterThan(withCents, 0)
+        XCTAssertGreaterThan(without, 0)
+    }
+
+    func testTheSameSeedGivesTheSameRound() {
+        XCTAssertEqual(round(seed: 9, limit: 99), round(seed: 9, limit: 99))
+    }
+}
+
+final class PriceGradingTests: XCTestCase {
+    private let frame = PriceScene.Frame(french: "{p}", context: "c", euros: 1...99, hundreds: false)
+
+    private func grade(_ euros: Int, _ cents: Int, typed: (inout PadState) -> Void) -> SceneGrade? {
+        var round = SceneRound(kind: .price, tier: 2,
+                               items: [PriceScene.item(frame: frame, euros: euros, cents: cents)])
+        var pad = PadState(layout: .price(maxEuros: 2))
+        typed(&pad)
+        return round.submit(pad)
+    }
+
+    func testTheRightPriceIsFourMarks() {
+        let result = grade(12, 50) { pad in
+            pad.digit(1); pad.digit(2); pad.comma(); pad.digit(5); pad.digit(0)
+        }
+        XCTAssertEqual(result?.marks, 4)
+        XCTAssertEqual(result?.isCorrect, true)
+    }
+
+    func testWholeEurosNeedNoComma() {
+        let result = grade(12, 0) { pad in
+            pad.digit(1); pad.digit(2)
+        }
+        XCTAssertEqual(result?.marks, 4)
+    }
+
+    func testWrongCentimesKeepTheEurosForHalfMarks() {
+        let result = grade(12, 50) { pad in
+            pad.digit(1); pad.digit(2); pad.comma(); pad.digit(0); pad.digit(5)
+        }
+        XCTAssertEqual(result?.slotOK, [true, false])
+        XCTAssertEqual(result?.marks, 2)
+    }
+
+    func testForgettingTheCentimesIsWrong() {
+        let result = grade(12, 50) { pad in
+            pad.digit(1); pad.digit(2)
+        }
+        XCTAssertEqual(result?.slotOK, [true, false])
+    }
+
+    func testACommaWithoutCentimesCannotBeSubmitted() {
+        let result = grade(12, 50) { pad in
+            pad.digit(1); pad.digit(2); pad.comma()
+        }
+        XCTAssertNil(result)
     }
 }

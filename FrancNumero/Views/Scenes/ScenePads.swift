@@ -64,12 +64,17 @@ struct PairPadView: View {
     }
 }
 
-/// A digit keypad, like the one used for dictation.
+/// A digit keypad, like the one used for dictation. Prices add a comma key.
 struct SceneKeypad: View {
+    var showsComma = false
+    var commaEnabled = true
     var onDigit: (Int) -> Void
     var onBackspace: () -> Void
+    var onComma: () -> Void = {}
 
-    private let rows: [[String]] = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["", "0", "⌫"]]
+    private var rows: [[String]] {
+        [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], [showsComma ? "," : "", "0", "⌫"]]
+    }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -91,6 +96,8 @@ struct SceneKeypad: View {
             Button {
                 if key == "⌫" {
                     onBackspace()
+                } else if key == "," {
+                    onComma()
                 } else if let value = Int(key) {
                     onDigit(value)
                 }
@@ -111,9 +118,84 @@ struct SceneKeypad: View {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .strokeBorder(Palette.ink.opacity(0.3), lineWidth: 1.5)
                 )
+                .opacity(key == "," && !commaEnabled ? 0.35 : 1)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(key == "⌫" ? "Delete" : key)
+            .accessibilityLabel(key == "⌫" ? "Delete" : (key == "," ? "Comma" : key))
         }
+    }
+}
+
+/// The answer area for a price: a till display with euros, a comma, centimes and the € sign.
+struct PricePadView: View {
+    let item: SceneItem
+    let pad: PadState
+    let answer: SceneGrade?
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("TOTAL")
+                    .font(Typeface.ui(.caption, weight: .semibold))
+                    .tracking(2)
+                    .foregroundStyle(Palette.inkMuted)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    field(0, minWidth: 96, placeholder: "–")
+                    Text(",")
+                        .font(Typeface.numeral(44, relativeTo: .largeTitle))
+                        .foregroundStyle(pad.hasComma || answer != nil ? Palette.ink : Palette.ink.opacity(0.3))
+                    field(1, minWidth: 60, placeholder: "––")
+                    Text("€")
+                        .font(Typeface.numeral(36, relativeTo: .title))
+                        .foregroundStyle(Palette.inkMuted)
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(Palette.surface, in: shape)
+            .overlay(shape.strokeBorder(Palette.ink.opacity(0.3), lineWidth: 1.5))
+
+            if let answer, !answer.isCorrect {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("It was")
+                        .font(Typeface.ui(.footnote, weight: .semibold))
+                        .foregroundStyle(Palette.inkMuted)
+                    Text("\(item.answers[0]),\(item.answers[1]) €")
+                        .font(Typeface.numeral(26, relativeTo: .title2))
+                        .foregroundStyle(Palette.pen)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private func field(_ slot: Int, minWidth: CGFloat, placeholder: String) -> some View {
+        let graded = answer != nil
+        let shown = graded ? pad.values[slot] : pad.entries[slot]
+        let active = !graded && ((slot == 0 && !pad.hasComma) || (slot == 1 && pad.hasComma))
+        let wrong = answer.map { $0.slotOK.indices.contains(slot) && !$0.slotOK[slot] } ?? false
+        let right = answer.map { $0.slotOK.indices.contains(slot) && $0.slotOK[slot] } ?? false
+        let rule: Color = wrong ? Palette.pen : (right ? Palette.leaf : Palette.ink.opacity(active ? 0.9 : 0.3))
+        return VStack(spacing: 4) {
+            Text(shown.isEmpty ? placeholder : shown)
+                .font(Typeface.numeral(44, relativeTo: .largeTitle))
+                .foregroundStyle(shown.isEmpty ? Palette.ink.opacity(0.25) : (wrong ? Palette.pen : Palette.ink))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(minWidth: minWidth, alignment: .trailing)
+            Rectangle()
+                .fill(rule)
+                .frame(height: active || graded ? 2.5 : 1.5)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var accessibilityText: String {
+        if pad.entries[0].isEmpty { return "Price, nothing typed yet" }
+        let cents = pad.hasComma ? " comma \(pad.entries[1])" : ""
+        return "Typed \(pad.entries[0])\(cents) euros"
     }
 }

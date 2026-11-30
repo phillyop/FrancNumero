@@ -1,9 +1,11 @@
-# FrancNumero: Phase 1, counting 0 to 100
+# FrancNumero: French numbers, from 0 to 100 and into real life
 
 A daily French-numbers trainer built as a school exercise book. It is meant to sit
 beside Duolingo or any course, and cover the part they rush.
 
 **Widgets:** Home Screen (small, medium, large) and Lock Screen. See **WIDGETS.md**.
+
+**Scènes:** real-life listening practice (phone numbers and prices). See "Scènes" below.
 
 ## Open it
 
@@ -68,6 +70,26 @@ New numbers always get a **teaching card** first. It shows the anatomy (*soixant
 Typed-in-words exercises (at most two a page, only for numbers you already know) are preceded once by a
 **spelling rules card**. Wrong answers are the confusions real learners make: 16/60, 17/71, 77/97, 77/67.
 
+## Scènes: numbers in real life
+
+A fourth tab, **Scènes**, practises numbers the way French people actually say them: inside a sentence, at speed.
+Every item is audio first. The words stay hidden until you answer.
+
+| Scene | What you hear | What you write |
+|-------|---------------|----------------|
+| **Au téléphone** | A number read in pairs: *zéro six, douze, trente-quatre, cinquante-six, soixante-dix-huit* | Five pair boxes |
+| **À la caisse** | A price: *douze euros cinquante*, *deux euros cinq*, *mille deux cents euros* | A till display: euros, a comma, two digits of centimes (no comma means whole euros) |
+
+- **Three speeds:** Lent, Normal, Rapide. Scoring 15 out of 20 on one opens the next.
+- **Pardon ?** replays the sentence slower, twice per item, and costs a mark. **Show me the words** caps that item at 1 mark.
+- **Scoring:** a clean first-listen answer is 4 marks; partial credit counts (four pairs of five is 3 marks, right euros with wrong centimes is 2). Five items make a mark out of 20.
+- **A round counts as a page:** points, your run and the day's log. Pairs and prices from 10 to 99 feed your number mastery, and generated numbers are weighted toward the ones you know least.
+- **Gating:** scenes use only numbers you have unlocked. They open once 11 to 19 is unlocked. Rents and train fares (hundreds) wait until all of 0 to 100 is unlocked, then one appears in every round of prices.
+- **Not built yet:** dates, the 24-hour clock, famous years, and "Mes vrais chiffres" (your own phone number and birthday).
+
+Where to tune it: `SceneTier.Tuning` (speech speeds and how much Pardon slows the voice), `PhoneScene.frames` and `PriceScene.frames` (the sentences), `PriceScene.centsPool` (which centimes appear), `SceneTier.passMark`.
+The French spelling of any number up to 10^18 is `Scenes/LargeNumber.swift`.
+
 ## Project layout
 
 ```
@@ -77,19 +99,20 @@ FrancNumero/
 │   ├── FrancNumeroApp.swift
 │   ├── Models/    FrenchNumber · Curriculum · Exercise · LessonEngine · Streak · Rewards
 │   ├── Store/     AppData · AppStore
+│   ├── Scenes/    LargeNumber · SceneModels · SceneFactory · SceneStore
 │   ├── Services/  SpeechService · NotificationManager · SoundEffects · Haptics
 │   ├── Widgets/   WidgetSnapshot (shared with the extension) · WidgetSync
 │   ├── Design/    Theme · PaperBackground · Components
-│   ├── Views/     Home · Lesson · Tableau · Cahier · Onboarding
+│   ├── Views/     Home · Lesson · Tableau · Cahier · Onboarding · Scenes
 │   ├── Sounds/                    (four synthesised effects)
 │   └── Assets.xcassets            (adaptive colours, app icon)
-├── WidgetFiles/                   the widget extension's source, ready to drop into a new target
+├── FrancNumeroWidgets/            the widget extension (its own target; Shared/ holds the one file it shares with the app)
 ├── Config/AppInfo.plist           registers the francnumero:// link scheme widgets use
 ├── WIDGETS.md                     what the widgets do and how to add them (about 5 minutes)
-├── FrancNumeroTests/              (optional unit tests, see the file header)
+├── FrancNumeroTests/              unit tests (a Unit Testing Bundle target; Cmd+U)
 ├── Tools/make_sounds.py           regenerates the sound effects (needs numpy and scipy)
 ├── Tools/check_widget_files.py    keeps the two copies of the shared widget file identical
-├── CHANGELOG.md                   what changed in round 2
+├── CHANGELOG.md                   what changed, round by round
 ├── AUDIT.md                       what was wrong and what changed
 └── README.md
 ```
@@ -119,8 +142,15 @@ identical in both targets. The run, week and rotation logic was checked against 
 sounds or feel the vibrations, and the simulator has no haptics, so test those on a real iPhone. If a sound is off, the
 knobs are in `Tools/make_sounds.py`, and the slow-speech rate and pause are in `SpeechService.Tuning`.
 
+## Since round 3
+
+Rounds 4 and 5 were built and run on a real iPhone (see CHANGELOG.md). The unit tests (86 at the time of writing)
+cover the lesson rules, the streak and freeze rules, the number spelling engine, saved-data safety and the
+scene rules. The scenes' voice, speeds and layouts were judged by ear and eye on the phone, which no test can do.
+
 ## Roadmap (already shown on the Cahier tab)
 
 Phase 2 dates and days · Phase 3 telling the time · Phase 4 money and years (1789, 2026) ·
-Phase 5 phone numbers, addresses and real-life scenes. Speaking practice (speech recognition) is a good
+Phase 5 phone numbers, addresses and real-life scenes. Phone numbers and prices now live in the Scènes tab, and
+dates, the 24-hour clock and famous years are the natural next scenes. Speaking practice (speech recognition) is a good
 candidate once the listening side is proven.

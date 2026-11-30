@@ -26,6 +26,7 @@ enum SceneFactory {
     static func items<G: RandomNumberGenerator>(kind: SceneKind, context: Context, using rng: inout G) -> [SceneItem] {
         switch kind {
         case .phone: return PhoneScene.items(context: context, using: &rng)
+        case .price: return PriceScene.items(context: context, using: &rng)
         }
     }
 
@@ -97,6 +98,100 @@ enum PhoneScene {
         let chunks = zip(answers, words).map { SceneChunk(text: $0.0, words: $0.1) }
         let numbers: [Int?] = pairs.map { $0 >= 10 ? $0 : nil }
         return SceneItem(kind: .phone, context: frame.context, spoken: spoken,
-                         answers: answers, chunks: chunks, numbers: numbers)
+                         answers: answers, chunks: chunks, numbers: numbers,
+                         layout: .slots(answers.map { $0.count }))
+    }
+}
+
+// MARK: - À la caisse
+
+/// Prices are said as euros then centimes with no word for the centimes: 12,50 € is "douze euros
+/// cinquante", 2,05 € is "deux euros cinq", 1,10 € is "un euro dix". Rents and train fares run into the
+/// hundreds, which is where the number engine in `LargeNumber` comes in.
+enum PriceScene {
+    struct Frame {
+        /// What the person says. `{p}` is replaced by the price.
+        let french: String
+        let context: String
+        let euros: ClosedRange<Int>
+        /// Rents and train fares need hundreds, so they wait until all of 0 to 100 is unlocked.
+        let hundreds: Bool
+    }
+
+    static let frames: [Frame] = [
+        Frame(french: "Une baguette, ça fait {p}.",
+              context: "At the bakery, you ask the price of a baguette.", euros: 1...2, hundreds: false),
+        Frame(french: "Un café, c’est {p}.",
+              context: "At a café, the waiter tells you the price of a coffee.", euros: 1...4, hundreds: false),
+        Frame(french: "Ça vous fait {p}, s’il vous plaît.",
+              context: "At the supermarket till, the cashier tells you your total.", euros: 3...49, hundreds: false),
+        Frame(french: "Le menu du jour est à {p}.",
+              context: "A restaurant tells you the price of the set lunch.", euros: 12...29, hundreds: false),
+        Frame(french: "Ce livre coûte {p}.",
+              context: "In a bookshop, the assistant tells you the price of a book.", euros: 7...29, hundreds: false),
+        Frame(french: "Ce pull, c’est {p}.",
+              context: "In a clothes shop, you ask the price of a jumper.", euros: 25...99, hundreds: false),
+        Frame(french: "L’addition, ça fait {p}.",
+              context: "At the end of a meal, the waiter brings the bill.", euros: 20...99, hundreds: false),
+        Frame(french: "Le loyer, c’est {p} par mois.",
+              context: "An estate agent tells you the monthly rent for a flat.", euros: 450...1200, hundreds: true),
+        Frame(french: "Le billet de train coûte {p}.",
+              context: "At the station, you ask how much the train ticket costs.", euros: 105...190, hundreds: true)
+    ]
+
+    /// Centimes as they really appear on price tags. Zero means "whole euros".
+    static let centsPool = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 99]
+
+    static func items<G: RandomNumberGenerator>(context: SceneFactory.Context, using rng: inout G) -> [SceneItem] {
+        let hundredsOpen = context.limit >= 100
+        let top = min(99, max(context.limit, 19))
+
+        let everyday = frames.filter { !$0.hundreds && $0.euros.lowerBound <= top }
+        let big = hundredsOpen ? frames.filter { $0.hundreds } : []
+
+        // Once hundreds are open, every round has one rent or train fare in it.
+        var chosen: [Frame] = []
+        if let one = big.shuffled(using: &rng).first { chosen.append(one) }
+        let needed = SceneFactory.itemsPerRound - chosen.count
+        chosen += everyday.shuffled(using: &rng).prefix(needed)
+        while chosen.count < SceneFactory.itemsPerRound {
+            chosen.append(everyday[chosen.count % everyday.count])
+        }
+        chosen.shuffle(using: &rng)
+
+        return chosen.map { (frame: Frame) -> SceneItem in
+            let lower = frame.euros.lowerBound
+            let upper = frame.hundreds ? frame.euros.upperBound : min(frame.euros.upperBound, top)
+            var eurosPool = Array(lower...max(lower, upper))
+            if frame.hundreds { eurosPool = eurosPool.filter { $0 % 5 == 0 } }
+            let euros = SceneFactory.pick(from: eurosPool, weight: context.weight, using: &rng)
+
+            var cents = 0
+            if !frame.hundreds {
+                let pool = centsPool.filter { $0 <= top }
+                cents = SceneFactory.pick(from: pool, weight: { $0 == 0 ? 4 : context.weight($0) }, using: &rng)
+            }
+            return item(frame: frame, euros: euros, cents: cents)
+        }
+    }
+
+    static func item(frame: Frame, euros: Int, cents: Int) -> SceneItem {
+        let eurosWords = euros == 1 ? "un euro" : "\(LargeNumber.words(for: euros)) euros"
+        let centsWords: String? = cents > 0 ? LargeNumber.words(for: cents) : nil
+        let said = [eurosWords, centsWords].compactMap { $0 }.joined(separator: " ")
+        let spoken = frame.french.replacingOccurrences(of: "{p}", with: said)
+
+        var chunks = [SceneChunk(text: "\(euros) €", words: eurosWords)]
+        if let centsWords {
+            chunks.append(SceneChunk(text: String(format: ",%02ld", cents), words: centsWords))
+        }
+
+        let eurosNumber: Int? = (10...100).contains(euros) ? euros : nil
+        let centsNumber: Int? = cents >= 10 ? cents : nil
+
+        return SceneItem(kind: .price, context: frame.context, spoken: spoken,
+                         answers: [String(euros), String(format: "%02ld", cents)],
+                         chunks: chunks, numbers: [eurosNumber, centsNumber],
+                         layout: .price(maxEuros: frame.hundreds ? 4 : 2))
     }
 }
