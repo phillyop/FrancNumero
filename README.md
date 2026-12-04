@@ -81,13 +81,14 @@ Every item is audio first. The words stay hidden until you answer.
 | **À la caisse** | A price: *douze euros cinquante*, *deux euros cinq*, *mille deux cents euros* | A till display: euros, a comma, two digits of centimes (no comma means whole euros) |
 
 - **Three speeds:** Lent, Normal, Rapide. Scoring 15 out of 20 on one opens the next.
-- **Pardon ?** replays the sentence slower, twice per item, and costs a mark. **Show me the words** caps that item at 1 mark.
+- **Pardon ?** says the sentence again slowly, a piece at a time with real pauses (and slower still the second time). There are two per item and each costs a mark. **Show me the words** caps that item at 1 mark.
+- **Read along at Lent:** at the Lent speed the French stays on screen while you listen, so a complete beginner can follow. It costs no marks but counts as a helped answer for your mastery. Switch it off on the card to test your ear; Normal and Rapide always hide the words.
 - **Scoring:** a clean first-listen answer is 4 marks; partial credit counts (four pairs of five is 3 marks, right euros with wrong centimes is 2). Five items make a mark out of 20.
 - **A round counts as a page:** points, your run and the day's log. Pairs and prices from 10 to 99 feed your number mastery, and generated numbers are weighted toward the ones you know least.
 - **Gating:** scenes use only numbers you have unlocked. They open once 11 to 19 is unlocked. Rents and train fares (hundreds) wait until all of 0 to 100 is unlocked, then one appears in every round of prices.
 - **Not built yet:** dates, the 24-hour clock, famous years, and "Mes vrais chiffres" (your own phone number and birthday).
 
-Where to tune it: `SceneTier.Tuning` (speech speeds and how much Pardon slows the voice), `PhoneScene.frames` and `PriceScene.frames` (the sentences), `PriceScene.centsPool` (which centimes appear), `SceneTier.passMark`.
+Where to tune it: `SceneTier.Tuning` (the three speeds, and the speed and pauses of the two Pardons), `PhoneScene.frames` and `PriceScene.frames` (the sentences), `PriceScene.centsPool` (which centimes appear), `SceneTier.passMark`.
 The French spelling of any number up to 10^18 is `Scenes/LargeNumber.swift`.
 
 ## Project layout
@@ -144,7 +145,7 @@ knobs are in `Tools/make_sounds.py`, and the slow-speech rate and pause are in `
 
 ## Since round 3
 
-Rounds 4 and 5 were built and run on a real iPhone (see CHANGELOG.md). The unit tests (86 at the time of writing)
+Rounds 4 and 5 were built and run on a real iPhone (see CHANGELOG.md). The unit tests (96 at the time of writing)
 cover the lesson rules, the streak and freeze rules, the number spelling engine, saved-data safety and the
 scene rules. The scenes' voice, speeds and layouts were judged by ear and eye on the phone, which no test can do.
 

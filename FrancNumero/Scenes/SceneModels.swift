@@ -83,9 +83,13 @@ enum SceneTier {
         static let slow: Float = 0.36
         static let normal: Float = 0.46
         static let fast: Float = 0.56
-        /// Each "Pardon ?" slows the voice by this much, down to `floor`.
-        static let pardonSlowdown: Float = 0.07
-        static let floor: Float = 0.26
+
+        /// "Pardon ?" says the sentence a piece at a time, with a real pause between the pieces.
+        /// The first Pardon is slow; the second is slower and pauses longer.
+        static let pardonRate: Float = 0.30
+        static let pardonPause: TimeInterval = 0.6
+        static let lastPardonRate: Float = 0.26
+        static let lastPardonPause: TimeInterval = 1.0
     }
 
     static func rate(_ tier: Int) -> Float {
@@ -121,6 +125,8 @@ struct SceneItem: Equatable {
     let numbers: [Int?]
     /// What the answer pad looks like for this item.
     let layout: PadState.Layout
+    /// The sentence in pieces (the lead-in, then each part of the number), for "Pardon ?" to say slowly.
+    let parts: [String]
 }
 
 // MARK: - Answer pad
@@ -228,10 +234,19 @@ struct SceneGrade: Equatable {
     let slotOK: [Bool]
     /// Marks earned, 0 to 4.
     let marks: Int
-    /// True when a "Pardon ?" or a peek at the words was used.
+    /// True when a "Pardon ?", a peek at the words, or reading along was involved.
     let helped: Bool
 
     var isCorrect: Bool { !slotOK.isEmpty && slotOK.allSatisfy { $0 } }
+}
+
+// MARK: - How a sentence is played
+
+enum ScenePlayback: Equatable {
+    /// The whole sentence in one go, at this speed.
+    case sentence(rate: Float)
+    /// A piece at a time, with a pause (in seconds) after each piece.
+    case parts(rate: Float, pause: TimeInterval)
 }
 
 // MARK: - A round
@@ -240,8 +255,9 @@ struct SceneGrade: Equatable {
 ///
 /// - A clean first-listen answer is worth 4 marks.
 /// - A partly right answer earns partial credit (four boxes of five is 3 marks).
-/// - Each "Pardon ?" costs a mark, and slows the voice. There are two per item.
-/// - Asking to see the words caps that item at 1 mark.
+/// - Each "Pardon ?" costs a mark, and says the sentence slowly a piece at a time. There are two per item.
+/// - Asking to see the words caps that item at 1 mark. At Lent the words can be shown from the start
+///   ("read along") for learners new to French; that costs no marks, but doesn't count as a clean listen.
 struct SceneRound: Equatable {
     static let maxPardons = 2
     static let marksPerItem = 4
@@ -249,16 +265,19 @@ struct SceneRound: Equatable {
     let kind: SceneKind
     let tier: Int
     let items: [SceneItem]
+    /// True when the French is on screen from the start of every item.
+    let readAlong: Bool
 
     private(set) var index = 0
     private(set) var results: [SceneGrade] = []
     private(set) var pardonsUsed = 0
     private(set) var peeked = false
 
-    init(kind: SceneKind, tier: Int, items: [SceneItem]) {
+    init(kind: SceneKind, tier: Int, items: [SceneItem], readAlong: Bool = false) {
         self.kind = kind
         self.tier = min(max(1, tier), SceneTier.count)
         self.items = items
+        self.readAlong = readAlong
     }
 
     var current: SceneItem? { items.indices.contains(index) ? items[index] : nil }
@@ -267,10 +286,14 @@ struct SceneRound: Equatable {
     var hasAnswered: Bool { results.count > index }
     var pardonsLeft: Int { Self.maxPardons - pardonsUsed }
 
-    /// How fast the voice should speak right now: this level's speed, slower after each Pardon.
-    var rate: Float {
-        let slowed = SceneTier.rate(tier) - SceneTier.Tuning.pardonSlowdown * Float(pardonsUsed)
-        return max(SceneTier.Tuning.floor, slowed)
+    /// How the sentence should be played right now: at this level's speed at first, then a piece at a
+    /// time and slower after each Pardon.
+    var playback: ScenePlayback {
+        switch pardonsUsed {
+        case 0: return .sentence(rate: SceneTier.rate(tier))
+        case 1: return .parts(rate: SceneTier.Tuning.pardonRate, pause: SceneTier.Tuning.pardonPause)
+        default: return .parts(rate: SceneTier.Tuning.lastPardonRate, pause: SceneTier.Tuning.lastPardonPause)
+        }
     }
 
     mutating func askPardon() -> Bool {
@@ -295,7 +318,7 @@ struct SceneRound: Equatable {
         var marks = (Self.marksPerItem * right) / max(1, ok.count)
         marks = max(0, marks - pardonsUsed)
         if peeked { marks = min(marks, 1) }
-        let grade = SceneGrade(slotOK: ok, marks: marks, helped: pardonsUsed > 0 || peeked)
+        let grade = SceneGrade(slotOK: ok, marks: marks, helped: pardonsUsed > 0 || peeked || readAlong)
         results.append(grade)
         return grade
     }

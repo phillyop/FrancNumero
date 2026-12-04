@@ -27,15 +27,18 @@ struct SceneProgress: Codable, Equatable {
 struct SceneData: Codable, Equatable {
     var version = 1
     var progress: [String: SceneProgress] = [:]
+    /// Show the French on screen while listening at Lent. On by default, because a beginner needs it.
+    var readAlong = true
 
     init() {}
 
-    private enum CodingKeys: String, CodingKey { case version, progress }
+    private enum CodingKeys: String, CodingKey { case version, progress, readAlong }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
         progress = try c.decodeIfPresent([String: SceneProgress].self, forKey: .progress) ?? [:]
+        readAlong = try c.decodeIfPresent(Bool.self, forKey: .readAlong) ?? true
     }
 
     /// The highest speed that is open. Lent is always open; passing a speed opens the next one.
@@ -105,9 +108,20 @@ final class SceneStore: ObservableObject {
         var next = data
         let opened = next.record(kind: kind, tier: tier, grade: grade, day: day)
         data = next
-        if let raw = try? JSONEncoder().encode(next) {
+        save()
+        return opened
+    }
+
+    func setReadAlong(_ on: Bool) {
+        var next = data
+        next.readAlong = on
+        data = next
+        save()
+    }
+
+    private func save() {
+        if let raw = try? JSONEncoder().encode(data) {
             defaults.set(raw, forKey: Self.storageKey)
         }
-        return opened
     }
 }

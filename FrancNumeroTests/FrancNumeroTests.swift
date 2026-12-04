@@ -557,7 +557,7 @@ final class SceneRoundTests: XCTestCase {
         }
         return SceneItem(kind: .phone, context: "c", spoken: "s", answers: answers,
                          chunks: answers.map { SceneChunk(text: $0, words: $0) }, numbers: numbers,
-                         layout: .slots(answers.map { $0.count }))
+                         layout: .slots(answers.map { $0.count }), parts: [])
     }
 
     private func typed(_ answers: [String]) -> PadState {
@@ -642,16 +642,44 @@ final class SceneRoundTests: XCTestCase {
         XCTAssertEqual(round.submit(typed(phone))?.marks, 1)
     }
 
-    func testTheVoiceSlowsWithEachPardonButNotBelowTheFloor() {
-        var round = SceneRound(kind: .phone, tier: 3, items: [item(phone)])
-        let start = round.rate
-        XCTAssertEqual(start, SceneTier.rate(3))
-        _ = round.askPardon()
-        XCTAssertLessThan(round.rate, start)
-        _ = round.askPardon()
-        XCTAssertGreaterThanOrEqual(round.rate, SceneTier.Tuning.floor)
+    func testTheThreeSpeedsGetFaster() {
         XCTAssertLessThan(SceneTier.rate(1), SceneTier.rate(2))
         XCTAssertLessThan(SceneTier.rate(2), SceneTier.rate(3))
+    }
+
+    func testPardonSaysItInPiecesSlowerThanAnyFirstListen() {
+        var round = SceneRound(kind: .phone, tier: 3, items: [item(phone)])
+        XCTAssertEqual(round.playback, .sentence(rate: SceneTier.rate(3)))
+
+        _ = round.askPardon()
+        XCTAssertEqual(round.playback, .parts(rate: SceneTier.Tuning.pardonRate,
+                                              pause: SceneTier.Tuning.pardonPause))
+        // Even the slowest first listen (Lent) is faster than the first Pardon.
+        XCTAssertLessThan(SceneTier.Tuning.pardonRate, SceneTier.rate(1))
+
+        _ = round.askPardon()
+        XCTAssertEqual(round.playback, .parts(rate: SceneTier.Tuning.lastPardonRate,
+                                              pause: SceneTier.Tuning.lastPardonPause))
+        XCTAssertLessThan(SceneTier.Tuning.lastPardonRate, SceneTier.Tuning.pardonRate)
+        XCTAssertGreaterThan(SceneTier.Tuning.lastPardonPause, SceneTier.Tuning.pardonPause)
+    }
+
+    func testPlaybackGoesBackToNormalOnTheNextItem() {
+        var round = SceneRound(kind: .phone, tier: 2, items: [item(phone), item(phone)])
+        _ = round.askPardon()
+        _ = round.submit(typed(phone))
+        round.next()
+        XCTAssertEqual(round.playback, .sentence(rate: SceneTier.rate(2)))
+    }
+
+    func testReadingAlongCostsNoMarksButCountsAsHelped() {
+        var along = SceneRound(kind: .phone, tier: 1, items: [item(phone)], readAlong: true)
+        let grade = along.submit(typed(phone))
+        XCTAssertEqual(grade?.marks, 4)
+        XCTAssertEqual(grade?.helped, true)
+
+        var alone = SceneRound(kind: .phone, tier: 1, items: [item(phone)])
+        XCTAssertEqual(alone.submit(typed(phone))?.helped, false)
     }
 
     func testYouCannotMoveOnBeforeAnswering() {
@@ -979,5 +1007,71 @@ final class PriceGradingTests: XCTestCase {
             pad.digit(1); pad.digit(2); pad.comma()
         }
         XCTAssertNil(result)
+    }
+}
+
+// MARK: - Saying a sentence in pieces, and reading along
+
+final class SceneSpeechTests: XCTestCase {
+    func testPhoneNumbersAreSplitIntoPairs() {
+        let item = PhoneScene.item(frame: PhoneScene.frames[0], pairs: [6, 12, 34, 77, 98])
+        XCTAssertEqual(item.parts, ["Alors, mon portable, c’est le", "zéro six", "douze",
+                                    "trente-quatre", "soixante-dix-sept", "quatre-vingt-dix-huit"])
+    }
+
+    func testWhatFollowsTheNumberIsKeptWithoutItsFullStop() {
+        let frame = PhoneScene.Frame(french: "Voilà, c’est le {n}. Vous avez bien noté ?", context: "c", mobile: true)
+        let item = PhoneScene.item(frame: frame, pairs: [6, 12, 34, 56, 78])
+        XCTAssertEqual(item.parts.last, "Vous avez bien noté ?")
+        XCTAssertEqual(item.parts.first, "Voilà, c’est le")
+    }
+
+    func testAPunctuationOnlyEndingIsDropped() {
+        let item = PhoneScene.item(frame: PhoneScene.frames[1], pairs: [6, 12, 34, 56, 78])   // "Notez bien : {n}."
+        XCTAssertEqual(item.parts.first, "Notez bien :")
+        XCTAssertEqual(item.parts.last, "soixante-dix-huit")
+    }
+
+    func testPricesAreSplitIntoEurosAndCentimes() {
+        let frame = PriceScene.Frame(french: "Un café, c’est {p}.", context: "c", euros: 1...4, hundreds: false)
+        XCTAssertEqual(PriceScene.item(frame: frame, euros: 3, cents: 50).parts,
+                       ["Un café, c’est", "trois euros", "cinquante"])
+        XCTAssertEqual(PriceScene.item(frame: frame, euros: 2, cents: 0).parts,
+                       ["Un café, c’est", "deux euros"])
+    }
+
+    func testEveryGeneratedItemHasPartsThatSpellOutTheNumber() {
+        var rng = SeededGenerator(seed: 5)
+        let context = SceneFactory.Context(limit: 100)
+        for kind in SceneKind.allCases {
+            for item in SceneFactory.items(kind: kind, context: context, using: &rng) {
+                XCTAssertGreaterThanOrEqual(item.parts.count, 2, item.spoken)
+                for chunk in item.chunks {
+                    XCTAssertTrue(item.parts.contains(chunk.words), "\(chunk.words) in \(item.parts)")
+                }
+            }
+        }
+    }
+
+    func testReadAlongIsOnByDefaultAndRemembered() {
+        XCTAssertTrue(SceneData().readAlong)
+
+        let old = Data("{\"version\": 1, \"progress\": {}}".utf8)       // saved before read-along existed
+        XCTAssertEqual(try? JSONDecoder().decode(SceneData.self, from: old).readAlong, true)
+    }
+}
+
+@MainActor
+final class SceneReadAlongStoreTests: XCTestCase {
+    func testTheChoiceSurvivesRelaunch() {
+        let name = "FrancNumeroTests.readalong.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+
+        let store = SceneStore(defaults: defaults)
+        XCTAssertTrue(store.data.readAlong)
+        store.setReadAlong(false)
+        XCTAssertFalse(SceneStore(defaults: defaults).data.readAlong)
     }
 }

@@ -67,6 +67,17 @@ final class SpeechService {
         enqueue(text, rate: rate, pauseAfter: 0)
     }
 
+    /// Says a sentence a piece at a time with a real pause between the pieces, for "Pardon ?".
+    func speakParts(_ parts: [String], rate: Float, pause: TimeInterval) {
+        guard voice != nil, !parts.isEmpty else { return }
+        configureSession()
+        synthesizer.stopSpeaking(at: .immediate)
+        for (i, part) in parts.enumerated() {
+            let isLast = i == parts.count - 1
+            enqueue(part, rate: rate, pauseAfter: isLast ? 0 : pause)
+        }
+    }
+
     func stop() {
         synthesizer.stopSpeaking(at: .immediate)
     }

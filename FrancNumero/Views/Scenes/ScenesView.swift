@@ -19,6 +19,10 @@ struct ScenesView: View {
                             progress: scenes.progress(for: kind),
                             maxTier: scenes.unlockedTier(for: kind),
                             locked: limit < kind.minimumUnlocked,
+                            readAlong: Binding(
+                                get: { scenes.data.readAlong },
+                                set: { scenes.setReadAlong($0) }
+                            ),
                             onStart: { tier in
                                 scenes.roundRequest = SceneRoundRequest(kind: kind, tier: tier)
                             }
@@ -72,6 +76,7 @@ struct SceneCardView: View {
     let progress: SceneProgress
     let maxTier: Int
     let locked: Bool
+    @Binding var readAlong: Bool
     var onStart: (Int) -> Void
 
     @State private var tier = 1
@@ -126,6 +131,22 @@ struct SceneCardView: View {
                         Text("Best \(best)/20")
                             .font(Typeface.ui(.footnote))
                             .foregroundStyle(Palette.inkMuted)
+                    }
+                }
+                if tier == 1 {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle(isOn: $readAlong) {
+                            Text("Read along at Lent")
+                                .font(Typeface.ui(.subheadline, weight: .semibold))
+                                .foregroundStyle(Palette.ink)
+                        }
+                        .tint(Palette.ink)
+                        Text(readAlong
+                             ? "The French stays on screen while you listen. Switch it off to test your ear."
+                             : "The French is hidden. You can still ask to see it, for one mark.")
+                            .font(Typeface.ui(.footnote))
+                            .foregroundStyle(Palette.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Button {

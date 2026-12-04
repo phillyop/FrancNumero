@@ -48,7 +48,8 @@ struct SceneRoundView: View {
         let limit = store.unlockedNumbers.last ?? 19
         let context = SceneFactory.Context(limit: limit, weight: { Self.weight(records, $0) })
         let items = SceneFactory.items(kind: request.kind, context: context)
-        let fresh = SceneRound(kind: request.kind, tier: request.tier, items: items)
+        let fresh = SceneRound(kind: request.kind, tier: request.tier, items: items,
+                               readAlong: request.tier == 1 && scenes.data.readAlong)
         round = fresh
         pad = PadState(layout: fresh.current?.layout ?? .slots([]))
         answer = nil
@@ -73,7 +74,16 @@ struct SceneRoundView: View {
 
     private func play() {
         guard let round, let item = round.current, SpeechService.shared.isAvailable else { return }
-        SpeechService.shared.speakSentence(item.spoken, rate: round.rate)
+        switch round.playback {
+        case .sentence(let rate):
+            SpeechService.shared.speakSentence(item.spoken, rate: rate)
+        case .parts(let rate, let pause):
+            if item.parts.isEmpty {
+                SpeechService.shared.speakSentence(item.spoken, rate: rate)
+            } else {
+                SpeechService.shared.speakParts(item.parts, rate: rate, pause: pause)
+            }
+        }
     }
 
     private func pardon() {
@@ -229,7 +239,7 @@ struct SceneRoundView: View {
             .disabled(!canSpeak)
 
             Text(canSpeak
-                 ? "Pardon ? plays it again, slower. Each one costs a mark."
+                 ? "Pardon ? says it again slowly, a piece at a time. Each one costs a mark."
                  : "No French voice is installed, so the words are shown instead. See Settings.")
                 .font(Typeface.ui(.footnote))
                 .foregroundStyle(Palette.inkMuted)
@@ -237,7 +247,7 @@ struct SceneRoundView: View {
     }
 
     private func showsWords(_ round: SceneRound) -> Bool {
-        round.peeked || answer != nil || !SpeechService.shared.isAvailable
+        round.readAlong || round.peeked || answer != nil || !SpeechService.shared.isAvailable
     }
 
     private func wordsBlock(_ item: SceneItem) -> some View {
@@ -304,7 +314,7 @@ struct SceneRoundView: View {
     private func bottomBar(_ round: SceneRound) -> some View {
         VStack(spacing: 8) {
             if answer == nil {
-                if SpeechService.shared.isAvailable && !round.peeked {
+                if SpeechService.shared.isAvailable && !showsWords(round) {
                     Button {
                         peek()
                     } label: {

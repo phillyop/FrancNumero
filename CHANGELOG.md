@@ -8,7 +8,11 @@ down. Details are in the README ("Scènes").
 - **Au téléphone:** phone numbers in pairs, five pair boxes.
 - **À la caisse:** prices from a baguette to the rent. A till-style pad takes euros, a comma and two digits of centimes.
   Hundreds (rents, train fares) wait until all of 0 to 100 is unlocked.
-- Three speeds (Lent, Normal, Rapide), 15 out of 20 to open the next. "Pardon ?" replays slower and costs a mark.
+- Three speeds (Lent, Normal, Rapide), 15 out of 20 to open the next.
+- "Pardon ?" costs a mark and says the sentence slowly, a piece at a time with pauses; the second Pardon is slower and
+  pauses longer.
+- **Read along at Lent:** the French is on screen while you listen at Lent, for learners new to French. It can be
+  switched off on the scene's card.
 - A round counts as a page (points, run, log) and feeds your number mastery.
 - New number engine, `LargeNumber.swift`, spells any number up to 10^18 (*deux cents*, *deux cent un*, *deux cent mille*).
   In French, *billion* means 10^12.

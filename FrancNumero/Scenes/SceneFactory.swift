@@ -30,6 +30,20 @@ enum SceneFactory {
         }
     }
 
+    /// Splits a sentence around its number so "Pardon ?" can say it a piece at a time:
+    /// the lead-in, each piece of the number, then whatever follows.
+    static func parts(frame: String, marker: String, pieces: [String]) -> [String] {
+        let halves = frame.components(separatedBy: marker)
+        let before = halves.first ?? ""
+        let after = halves.count > 1 ? halves[1] : ""
+        return ([before] + pieces + [after])
+            .map { text in
+                String(text.drop(while: { $0.isWhitespace || $0.isPunctuation }))
+                    .trimmingCharacters(in: .whitespaces)
+            }
+            .filter { part in part.contains(where: { $0.isLetter }) }
+    }
+
     /// Picks one value, favouring heavier weights.
     static func pick<G: RandomNumberGenerator>(from pool: [Int], weight: (Int) -> Double, using rng: inout G) -> Int {
         let weights = pool.map { max(0.01, weight($0)) }
@@ -99,7 +113,8 @@ enum PhoneScene {
         let numbers: [Int?] = pairs.map { $0 >= 10 ? $0 : nil }
         return SceneItem(kind: .phone, context: frame.context, spoken: spoken,
                          answers: answers, chunks: chunks, numbers: numbers,
-                         layout: .slots(answers.map { $0.count }))
+                         layout: .slots(answers.map { $0.count }),
+                         parts: SceneFactory.parts(frame: frame.french, marker: "{n}", pieces: words))
     }
 }
 
@@ -192,6 +207,8 @@ enum PriceScene {
         return SceneItem(kind: .price, context: frame.context, spoken: spoken,
                          answers: [String(euros), String(format: "%02ld", cents)],
                          chunks: chunks, numbers: [eurosNumber, centsNumber],
-                         layout: .price(maxEuros: frame.hundreds ? 4 : 2))
+                         layout: .price(maxEuros: frame.hundreds ? 4 : 2),
+                         parts: SceneFactory.parts(frame: frame.french, marker: "{p}",
+                                                   pieces: [eurosWords, centsWords].compactMap { $0 }))
     }
 }
