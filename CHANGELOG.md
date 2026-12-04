@@ -6,6 +6,8 @@ A new **Scènes** tab. Each scene is audio first: a French voice says a number i
 down. Details are in the README ("Scènes").
 
 - **Au téléphone:** phone numbers in pairs, five pair boxes.
+- **L'heure:** times on the 24-hour clock (*quinze heures trente-cinq*), with the feminine forms (*une heure vingt et une*,
+  *vingt et une heures*) and *zéro heure* for midnight. An hour box and a minute box.
 - **À la caisse:** prices from a baguette to the rent. A till-style pad takes euros, a comma and two digits of centimes.
   Hundreds (rents, train fares) wait until all of 0 to 100 is unlocked.
 - Three speeds (Lent, Normal, Rapide), 15 out of 20 to open the next.

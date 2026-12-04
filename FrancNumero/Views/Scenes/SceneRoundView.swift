@@ -261,7 +261,11 @@ struct SceneRoundView: View {
     private func padView(_ item: SceneItem) -> some View {
         switch item.layout {
         case .slots:
-            PairPadView(item: item, pad: pad, answer: answer)
+            if item.kind == .time {
+                TimePadView(item: item, pad: pad, answer: answer)
+            } else {
+                PairPadView(item: item, pad: pad, answer: answer)
+            }
         case .price:
             PricePadView(item: item, pad: pad, answer: answer)
         }

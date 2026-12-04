@@ -2,11 +2,12 @@ import Foundation
 
 // MARK: - Scene kinds and speed levels
 
-/// One real-life situation. Phone numbers and prices exist so far; the others (dates, time, years)
+/// One real-life situation. Phone numbers, prices and the clock exist so far; the others (dates, years)
 /// will be added as new cases, each with its own generator in `SceneFactory`.
 enum SceneKind: String, CaseIterable, Codable, Identifiable {
     case phone
     case price
+    case time
 
     var id: String { rawValue }
 
@@ -14,6 +15,7 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .phone: return "Au téléphone"
         case .price: return "À la caisse"
+        case .time: return "L’heure"
         }
     }
 
@@ -21,6 +23,7 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .phone: return "On the phone"
         case .price: return "At the till"
+        case .time: return "Telling the time"
         }
     }
 
@@ -29,6 +32,7 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .phone: return "06 12 34 56 78"
         case .price: return "12,50 €"
+        case .time: return "15 h 35"
         }
     }
 
@@ -38,6 +42,8 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
             return "Someone reads you their number the French way: in pairs, at speed. Listen, then write it down."
         case .price:
             return "The price comes inside a sentence, from a baguette to the rent. Write it down: euros, a comma, centimes."
+        case .time:
+            return "Times are said on the 24-hour clock, as on a station platform: quinze heures trente-cinq. Write the hour and the minutes."
         }
     }
 
@@ -45,6 +51,7 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .phone: return "Écouter un numéro"
         case .price: return "Écouter un prix"
+        case .time: return "Écouter l’heure"
         }
     }
 
@@ -53,6 +60,7 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .phone: return 19
         case .price: return 19
+        case .time: return 19
         }
     }
 
@@ -60,6 +68,7 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .phone: return "Opens once you’ve unlocked 11 to 19."
         case .price: return "Opens once you’ve unlocked 11 to 19."
+        case .time: return "Opens once you’ve unlocked 11 to 19."
         }
     }
 }

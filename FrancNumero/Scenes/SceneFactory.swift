@@ -27,6 +27,7 @@ enum SceneFactory {
         switch kind {
         case .phone: return PhoneScene.items(context: context, using: &rng)
         case .price: return PriceScene.items(context: context, using: &rng)
+        case .time: return TimeScene.items(context: context, using: &rng)
         }
     }
 
@@ -210,5 +211,110 @@ enum PriceScene {
                          layout: .price(maxEuros: frame.hundreds ? 4 : 2),
                          parts: SceneFactory.parts(frame: frame.french, marker: "{p}",
                                                    pieces: [eurosWords, centsWords].compactMap { $0 }))
+    }
+}
+
+// MARK: - L’heure
+
+/// Times are said on the 24-hour clock with "heures" and no word for the minutes: 15:35 is "quinze heures
+/// trente-cinq". Heures and minutes are feminine, so 1:21 is "une heure vingt et une" and 21:00 is
+/// "vingt et une heures". Midnight on this clock is "zéro heure".
+enum TimeScene {
+    enum Minutes {
+        /// Any minute, as on a train or flight board.
+        case any
+        /// Multiples of five: films, appointments, meetings.
+        case fives
+        /// On the hour, quarter past, half past, quarter to: shops and restaurants.
+        case quarters
+
+        var pool: [Int] {
+            switch self {
+            case .any: return Array(0...59)
+            case .fives: return Array(stride(from: 0, through: 55, by: 5))
+            case .quarters: return [0, 15, 30, 45]
+            }
+        }
+    }
+
+    struct Frame {
+        /// What the person says. `{t}` is replaced by the time.
+        let french: String
+        let context: String
+        let hours: [Int]
+        let minutes: Minutes
+    }
+
+    static let frames: [Frame] = [
+        Frame(french: "Le train pour Lyon part à {t}.",
+              context: "At the station, the board shows when your train leaves.",
+              hours: Array(5...23), minutes: .any),
+        Frame(french: "Le film commence à {t}.",
+              context: "At the cinema, you ask when the film starts.",
+              hours: Array(14...22), minutes: .fives),
+        Frame(french: "Le magasin ouvre à {t}.",
+              context: "A shop assistant tells you when the shop opens.",
+              hours: [8, 9, 10], minutes: .quarters),
+        Frame(french: "Le docteur peut vous recevoir à {t}.",
+              context: "The surgery offers you an appointment.",
+              hours: Array(8...18), minutes: .fives),
+        Frame(french: "Le dernier métro passe à {t}.",
+              context: "A station announcement gives the time of the last metro.",
+              hours: [22, 23, 0], minutes: .any),
+        Frame(french: "Le vol part à {t}.",
+              context: "At the airport, you check when your flight leaves.",
+              hours: Array(6...22), minutes: .any),
+        Frame(french: "On se retrouve à {t}, devant la gare.",
+              context: "A friend suggests where and when to meet.",
+              hours: Array(9...20), minutes: .fives),
+        Frame(french: "Le restaurant ferme à {t}.",
+              context: "The waiter tells you when the restaurant closes.",
+              hours: [21, 22, 23, 0], minutes: .quarters)
+    ]
+
+    static func items<G: RandomNumberGenerator>(context: SceneFactory.Context, using rng: inout G) -> [SceneItem] {
+        let top = min(59, max(context.limit, 19))
+        let hourCap = min(23, top)
+
+        // A frame is usable once at least one of its hours (other than midnight alone) is unlocked.
+        let usable = frames.filter { frame in frame.hours.contains(where: { $0 >= 1 && $0 <= hourCap }) }
+        var chosen = Array(usable.shuffled(using: &rng).prefix(SceneFactory.itemsPerRound))
+        while chosen.count < SceneFactory.itemsPerRound {
+            chosen.append(usable[chosen.count % usable.count])
+        }
+
+        return chosen.map { (frame: Frame) -> SceneItem in
+            let hours = frame.hours.filter { $0 <= hourCap }
+            let hour = SceneFactory.pick(from: hours, weight: context.weight, using: &rng)
+            let pool = frame.minutes.pool.filter { $0 <= top }
+            let minute = SceneFactory.pick(from: pool, weight: { $0 == 0 ? 2 : context.weight($0) }, using: &rng)
+            return item(frame: frame, hour: hour, minute: minute)
+        }
+    }
+
+    static func item(frame: Frame, hour: Int, minute: Int) -> SceneItem {
+        let hourWords: String
+        switch hour {
+        case 0: hourWords = "zéro heure"
+        case 1: hourWords = "une heure"
+        default: hourWords = "\(LargeNumber.feminine(LargeNumber.words(for: hour))) heures"
+        }
+        let minuteWords: String? = minute > 0 ? LargeNumber.feminine(LargeNumber.words(for: minute)) : nil
+        let pieces = [hourWords, minuteWords].compactMap { $0 }
+        let spoken = frame.french.replacingOccurrences(of: "{t}", with: pieces.joined(separator: " "))
+
+        var chunks = [SceneChunk(text: String(format: "%02ld h", hour), words: hourWords)]
+        if let minuteWords {
+            chunks.append(SceneChunk(text: String(format: "%02ld", minute), words: minuteWords))
+        }
+
+        let hourNumber: Int? = hour >= 10 ? hour : nil
+        let minuteNumber: Int? = minute >= 10 ? minute : nil
+
+        return SceneItem(kind: .time, context: frame.context, spoken: spoken,
+                         answers: [String(format: "%02ld", hour), String(format: "%02ld", minute)],
+                         chunks: chunks, numbers: [hourNumber, minuteNumber],
+                         layout: .slots([2, 2]),
+                         parts: SceneFactory.parts(frame: frame.french, marker: "{t}", pieces: pieces))
     }
 }

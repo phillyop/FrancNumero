@@ -1075,3 +1075,120 @@ final class SceneReadAlongStoreTests: XCTestCase {
         XCTAssertFalse(SceneStore(defaults: defaults).data.readAlong)
     }
 }
+
+// MARK: - Scenes: L’heure
+
+final class TimeSceneTests: XCTestCase {
+    private let plain = TimeScene.Frame(french: "{t}", context: "c", hours: [15], minutes: .any)
+    private let train = TimeScene.Frame(french: "Le train part à {t}.", context: "c", hours: [15], minutes: .any)
+
+    private func said(_ hour: Int, _ minute: Int) -> String {
+        TimeScene.item(frame: plain, hour: hour, minute: minute).spoken
+    }
+
+    private func round(seed: UInt64, limit: Int) -> [SceneItem] {
+        var rng = SeededGenerator(seed: seed)
+        return SceneFactory.items(kind: .time, context: SceneFactory.Context(limit: limit), using: &rng)
+    }
+
+    func testTimesAreSpokenOnTheTwentyFourHourClock() {
+        XCTAssertEqual(said(15, 35), "quinze heures trente-cinq")
+        XCTAssertEqual(said(8, 0), "huit heures")
+        XCTAssertEqual(said(9, 5), "neuf heures cinq")
+        XCTAssertEqual(said(17, 45), "dix-sept heures quarante-cinq")
+        XCTAssertEqual(said(20, 0), "vingt heures")
+        XCTAssertEqual(said(22, 50), "vingt-deux heures cinquante")
+        XCTAssertEqual(said(23, 59), "vingt-trois heures cinquante-neuf")
+    }
+
+    func testHeuresAndMinutesAreFeminine() {
+        XCTAssertEqual(said(1, 0), "une heure")
+        XCTAssertEqual(said(1, 1), "une heure une")
+        XCTAssertEqual(said(21, 0), "vingt et une heures")
+        XCTAssertEqual(said(21, 21), "vingt et une heures vingt et une")
+        XCTAssertEqual(said(2, 31), "deux heures trente et une")
+    }
+
+    func testMidnightIsZeroHeure() {
+        XCTAssertEqual(said(0, 0), "zéro heure")
+        XCTAssertEqual(said(0, 15), "zéro heure quinze")
+    }
+
+    func testAnItemCarriesItsAnswerChunksPartsAndMasteryNumbers() {
+        let item = TimeScene.item(frame: train, hour: 15, minute: 35)
+        XCTAssertEqual(item.answers, ["15", "35"])
+        XCTAssertEqual(item.numbers, [15, 35])
+        XCTAssertEqual(item.chunks.map { $0.words }, ["quinze heures", "trente-cinq"])
+        XCTAssertEqual(item.layout, .slots([2, 2]))
+        XCTAssertEqual(item.parts, ["Le train part à", "quinze heures", "trente-cinq"])
+
+        let early = TimeScene.item(frame: train, hour: 8, minute: 0)
+        XCTAssertEqual(early.answers, ["08", "00"])
+        XCTAssertEqual(early.numbers, [nil, nil])
+        XCTAssertEqual(early.chunks.count, 1)             // no minutes to explain
+        XCTAssertEqual(early.parts, ["Le train part à", "huit heures"])
+    }
+
+    func testARoundIsFiveDifferentSituations() {
+        for limit in [19, 39, 59, 100] {
+            for seed in 1...15 {
+                let items = round(seed: UInt64(seed), limit: limit)
+                XCTAssertEqual(items.count, 5, "limit \(limit)")
+                XCTAssertEqual(Set(items.map { $0.context }).count, 5, "limit \(limit)")
+            }
+        }
+    }
+
+    func testTimesAreRealAndStayWithinWhatIsUnlocked() {
+        for limit in [19, 39, 100] {
+            for seed in 1...30 {
+                for item in round(seed: UInt64(seed), limit: limit) {
+                    let hour = Int(item.answers[0]) ?? 99
+                    let minute = Int(item.answers[1]) ?? 99
+                    XCTAssertLessThanOrEqual(hour, min(23, limit), "hour at limit \(limit)")
+                    XCTAssertLessThanOrEqual(minute, min(59, limit), "minute at limit \(limit)")
+                }
+            }
+        }
+    }
+
+    func testShopsAndRestaurantsUseQuarterHours() {
+        var seen = 0
+        for seed in 1...60 {
+            for item in round(seed: UInt64(seed), limit: 100)
+            where item.context == "A shop assistant tells you when the shop opens."
+                || item.context == "The waiter tells you when the restaurant closes." {
+                seen += 1
+                XCTAssertTrue(["00", "15", "30", "45"].contains(item.answers[1]), item.answers[1])
+            }
+        }
+        XCTAssertGreaterThan(seen, 0)
+    }
+
+    func testMasteryNumbersFollowTheAnswers() {
+        for item in round(seed: 4, limit: 100) {
+            let hour = Int(item.answers[0]) ?? 0
+            let minute = Int(item.answers[1]) ?? 0
+            XCTAssertEqual(item.numbers, [hour >= 10 ? hour : nil, minute >= 10 ? minute : nil])
+        }
+    }
+
+    func testTheClockIsOneOfTheScenes() {
+        XCTAssertEqual(SceneKind.allCases.count, 3)
+        XCTAssertTrue(SceneKind.allCases.contains(.time))
+    }
+
+    func testGradingHourAndMinutes() {
+        func play(_ digits: [Int]) -> SceneGrade? {
+            var round = SceneRound(kind: .time, tier: 2, items: [TimeScene.item(frame: train, hour: 15, minute: 35)])
+            var pad = PadState(lengths: [2, 2])
+            for d in digits { pad.digit(d) }
+            return round.submit(pad)
+        }
+        XCTAssertEqual(play([1, 5, 3, 5])?.marks, 4)
+        let wrongMinute = play([1, 5, 3, 6])
+        XCTAssertEqual(wrongMinute?.slotOK, [true, false])
+        XCTAssertEqual(wrongMinute?.marks, 2)
+        XCTAssertEqual(play([3, 5, 1, 5])?.marks, 0)              // hour and minutes swapped
+    }
+}

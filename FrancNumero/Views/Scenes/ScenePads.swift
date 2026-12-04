@@ -64,6 +64,65 @@ struct PairPadView: View {
     }
 }
 
+/// The answer area for a time: hour box, the letter h, minute box.
+struct TimePadView: View {
+    let item: SceneItem
+    let pad: PadState
+    let answer: SceneGrade?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 10) {
+                box(0)
+                Text("h")
+                    .font(Typeface.numeral(40, relativeTo: .largeTitle))
+                    .foregroundStyle(Palette.inkMuted)
+                box(1)
+                Spacer(minLength: 0)
+            }
+            if let answer, !answer.isCorrect {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("It was")
+                        .font(Typeface.ui(.footnote, weight: .semibold))
+                        .foregroundStyle(Palette.inkMuted)
+                    Text("\(item.answers[0]) h \(item.answers[1])")
+                        .font(Typeface.numeral(26, relativeTo: .title2))
+                        .foregroundStyle(Palette.pen)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private func typed(_ slot: Int) -> String {
+        pad.entries.indices.contains(slot) ? pad.entries[slot] : ""
+    }
+
+    private func box(_ slot: Int) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        let isActive = answer == nil && pad.activeSlot == slot
+        let wrong = answer.map { $0.slotOK.indices.contains(slot) && !$0.slotOK[slot] } ?? false
+        let right = answer.map { $0.slotOK.indices.contains(slot) && $0.slotOK[slot] } ?? false
+        let border: Color = wrong ? Palette.pen : (right ? Palette.leaf : Palette.ink.opacity(isActive ? 0.9 : 0.3))
+        return Text(typed(slot).isEmpty ? " " : typed(slot))
+            .font(Typeface.numeral(44, relativeTo: .largeTitle))
+            .foregroundStyle(wrong ? Palette.pen : Palette.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(width: 92, height: 76)
+            .background(Palette.surface, in: shape)
+            .overlay(shape.strokeBorder(border, lineWidth: isActive || answer != nil ? 2 : 1.5))
+    }
+
+    private var accessibilityText: String {
+        let hour = typed(0)
+        let minute = typed(1)
+        if hour.isEmpty && minute.isEmpty { return "Time, nothing typed yet" }
+        return "Typed hour \(hour), minutes \(minute)"
+    }
+}
+
 /// A digit keypad, like the one used for dictation. Prices add a comma key.
 struct SceneKeypad: View {
     var showsComma = false
