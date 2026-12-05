@@ -5,8 +5,11 @@ extension WidgetSnapshot {
     /// Five days in a row, today's page not written yet.
     static var sample: WidgetSnapshot { make(doneToday: false) }
 
-    /// Today's page written, 17 out of 20.
+    /// Today's page written.
     static var sampleDone: WidgetSnapshot { make(doneToday: true) }
+
+    /// A long run, to check that three digits still fit.
+    static var sampleLongRun: WidgetSnapshot { make(doneToday: true, run: 124) }
 
     /// A brand-new learner.
     static var sampleFresh: WidgetSnapshot {
@@ -21,16 +24,16 @@ extension WidgetSnapshot {
         return s
     }
 
-    private static func make(doneToday: Bool) -> WidgetSnapshot {
+    private static func make(doneToday: Bool, run: Int = 5) -> WidgetSnapshot {
         var s = WidgetSnapshot()
         let today = dayKey(Date())
         let first = doneToday ? 0 : 1
 
         s.hasOnboarded = true
-        s.streakCurrent = 5
-        s.streakBest = 12
+        s.streakCurrent = run
+        s.streakBest = max(12, run)
         s.streakLastDay = shift(today, by: -first)
-        s.completedDays = (first..<(first + 5)).map { shift(today, by: -$0) }
+        s.completedDays = (first..<(first + min(run, 30))).map { shift(today, by: -$0) }
         s.excuses = 1
         s.lastGrade = 17
         s.lastGradeDay = shift(today, by: -first)

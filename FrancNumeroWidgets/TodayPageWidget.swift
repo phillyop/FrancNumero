@@ -47,17 +47,13 @@ struct TodayState {
     let run: Int
     let status: WidgetSnapshot.RunState
     let done: Bool
-    let grade: Int?
     let week: [WidgetSnapshot.WeekDay]
     let hour: Int
     let hasData: Bool
     let newCount: Int
     let dueCount: Int
+    /// Streak freezes left this month.
     let excuses: Int
-    let levelCode: String
-    let levelProgress: Double
-    let nextLevelCode: String?
-    let pointsToNext: Int
 
     init(entry: TodayEntry) {
         let s = entry.snapshot
@@ -68,17 +64,12 @@ struct TodayState {
         run = s.runLength(on: key)
         status = s.runState(on: key)
         done = s.pageDone(on: key)
-        grade = s.grade(on: key)
         week = s.week(endingOn: key, calendar: calendar)
         hour = calendar.component(.hour, from: entry.date)
         hasData = s.hasOnboarded
         newCount = s.newCount
         dueCount = s.dueCount
         excuses = s.excuses
-        levelCode = s.levelCode
-        levelProgress = s.levelProgress
-        nextLevelCode = s.nextLevelCode
-        pointsToNext = s.pointsToNext
     }
 
     /// A run is on the line this evening.
@@ -89,11 +80,13 @@ struct TodayState {
         date.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "fr_FR")))
     }
 
+    var weekdayShort: String {
+        date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "fr_FR")))
+    }
+
     var dayMonth: String {
         date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "fr_FR")))
     }
-
-    var stampDate: String { dayMonth }
 
     /// The big line.
     var headline: String {
@@ -110,7 +103,7 @@ struct TodayState {
     /// The line under it.
     var detail: String {
         if !hasData { return "Open FrancNumero once to begin." }
-        if done { return grade.map { "\($0) out of 20. Back tomorrow." } ?? "Back tomorrow." }
+        if done { return "Back tomorrow." }
         if urgent { return "Your \(run)-day run ends tonight." }
         if atRisk { return "Your \(run)-day run needs today’s page." }
         switch status {
@@ -142,53 +135,85 @@ struct TodayState {
     }
 }
 
+// MARK: - Home Screen: shared pieces
+
+/// "Page done" with a tick, or what needs doing, in the teacher's handwriting. Red pen for a last call.
+struct TodayStatusLine: View {
+    let state: TodayState
+    var size: CGFloat = 21
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if state.done {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: size * 0.75))
+                    .foregroundStyle(WSticker.green)
+                    .widgetAccentable()
+            }
+            Text(state.headline)
+                .font(WFont.hand(size))
+                .foregroundStyle(state.headlineIsUrgent ? WPalette.pen : WPalette.ink)
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+        }
+    }
+}
+
+/// Streak freezes left this month, as the little envelope used on the week's circles.
+struct FreezeCount: View {
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Image(systemName: "envelope.fill")
+            Text("\(count)")
+        }
+        .font(WFont.ui(10, weight: .semibold))
+        .foregroundStyle(WPalette.inkMuted)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(count == 1 ? "1 streak freeze left this month" : "\(count) streak freezes left this month")
+    }
+}
+
 // MARK: - Home Screen: small
 
+/// A page of a school book: the date on washi tape, the run on a folded corner, this week's gommettes.
 struct TodaySmallView: View {
     let state: TodayState
 
+    private let fold: CGFloat = 100
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(state.weekday)
-                        .font(WFont.serif(12).italic())
-                        .foregroundStyle(WPalette.inkMuted)
-                    Text(state.dayMonth)
-                        .font(WFont.numeral(15))
-                        .foregroundStyle(WPalette.ink)
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            ZStack(alignment: .topLeading) {
+                Sparkle()
+                    .fill(WSticker.red)
+                    .frame(width: 11, height: 11)
+                    .position(x: 20, y: 58)
+                Sparkle()
+                    .fill(WSticker.blue)
+                    .frame(width: 8, height: 8)
+                    .position(x: 38, y: 76)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    TodayStatusLine(state: state, size: 17)
+                    WeekStickers(days: state.week, size: 13, showsLetters: false)
                 }
-                Spacer(minLength: 0)
-                RunRibbon(count: state.run, active: state.run > 0, height: 46)
+                .padding(.leading, 12)
+                .padding(.bottom, 12)
+                .frame(width: w, height: h, alignment: .bottomLeading)
+
+                WashiTape(text: "\(state.weekdayShort) \(state.dayMonth)", width: 64, height: 19, fontSize: 9.5)
+                    .rotationEffect(.degrees(-3))
+                    .position(x: 28, y: 20)
+
+                DogEarCount(count: state.run, active: state.run > 0,
+                            label: state.run == 1 ? "jour" : "jours", size: fold)
+                    .position(x: w - fold / 2, y: fold / 2)
             }
-
-            Spacer(minLength: 0)
-
-            if state.done {
-                HStack(spacing: 8) {
-                    StampBadge(word: "Vu", detail: state.stampDate, size: 46)
-                    if let grade = state.grade {
-                        Text("\(grade)/20")
-                            .font(WFont.hand(22))
-                            .foregroundStyle(WPalette.pen)
-                            .widgetAccentable()
-                    }
-                }
-            } else {
-                Text(state.headline)
-                    .font(state.headlineIsUrgent ? WFont.hand(21) : WFont.numeral(17))
-                    .foregroundStyle(state.headlineIsUrgent ? WPalette.pen : WPalette.ink)
-                    .minimumScaleFactor(0.7)
-                    .lineLimit(1)
-                Text(state.detail)
-                    .font(WFont.ui(10.5))
-                    .foregroundStyle(WPalette.inkMuted)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            WeekStamps(days: state.week, size: 13, showsLetters: false)
-                .padding(.top, 2)
+            .frame(width: w, height: h)
         }
     }
 }
@@ -198,59 +223,55 @@ struct TodaySmallView: View {
 struct TodayMediumView: View {
     let state: TodayState
 
+    private let fold: CGFloat = 132
+
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(state.weekday)
-                    .font(WFont.serif(13).italic())
-                    .foregroundStyle(WPalette.inkMuted)
-                Text(state.dayMonth)
-                    .font(WFont.numeral(20))
-                    .foregroundStyle(WPalette.ink)
-                Spacer(minLength: 0)
-                if state.done {
-                    HStack(spacing: 8) {
-                        StampBadge(word: "Vu", detail: state.stampDate, size: 50)
-                        if let grade = state.grade {
-                            Text("\(grade)/20")
-                                .font(WFont.hand(24))
-                                .foregroundStyle(WPalette.pen)
-                                .widgetAccentable()
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            ZStack(alignment: .topLeading) {
+                Sparkle()
+                    .fill(WSticker.red)
+                    .frame(width: 10, height: 10)
+                    .position(x: w - fold - 12, y: 18)
+                Sparkle()
+                    .fill(WSticker.blue)
+                    .frame(width: 12, height: 12)
+                    .position(x: w - 20, y: h - 14)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    TodayStatusLine(state: state, size: 22)
+                    HStack(alignment: .center, spacing: 6) {
+                        Squiggle()
+                            .stroke(WPalette.pen, style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+                            .frame(width: 84, height: 5)
+                        Spacer(minLength: 0)
+                        if state.run > 0 && state.excuses > 0 {
+                            FreezeCount(count: state.excuses)
                         }
                     }
-                } else {
-                    Text(state.headline)
-                        .font(state.headlineIsUrgent ? WFont.hand(24) : WFont.numeral(19))
-                        .foregroundStyle(state.headlineIsUrgent ? WPalette.pen : WPalette.ink)
-                        .minimumScaleFactor(0.7)
-                        .lineLimit(1)
                     Text(state.detail)
-                        .font(WFont.ui(11))
+                        .font(WFont.ui(10.5))
                         .foregroundStyle(WPalette.inkMuted)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    WeekStickers(days: state.week, size: 19, showsLetters: true)
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 18)
+                .padding(.top, 42)
+                .padding(.bottom, 12)
+                .frame(width: w - fold - 2, height: h, alignment: .topLeading)
 
-            VStack(alignment: .trailing, spacing: 8) {
-                RunRibbon(count: state.run, active: state.run > 0, height: 50)
-                WeekStamps(days: state.week, size: 18, showsLetters: true)
-                Spacer(minLength: 0)
-                HStack(spacing: 6) {
-                    Text(state.levelCode)
-                        .font(WFont.numeral(15))
-                        .foregroundStyle(WPalette.ink)
-                    WidgetBar(value: state.levelProgress, tint: WPalette.pen)
-                        .frame(width: 70)
-                    if state.excuses > 0 {
-                        Image(systemName: "envelope.fill")
-                            .font(.system(size: 10))
-                            .foregroundStyle(WPalette.inkMuted)
-                    }
-                }
+                WashiTape(text: "\(state.weekday) \(state.dayMonth)")
+                    .rotationEffect(.degrees(-3))
+                    .position(x: 58, y: 24)
+
+                DogEarCount(count: state.run, active: state.run > 0,
+                            label: state.run == 1 ? "jour de suite" : "jours de suite", size: fold)
+                    .position(x: w - fold / 2, y: fold / 2)
             }
-            .frame(width: 168, alignment: .trailing)
+            .frame(width: w, height: h)
         }
     }
 }
@@ -286,7 +307,7 @@ struct TodayRectangularView: View {
 
     private var line: String {
         if !state.hasData { return "Open the app to begin" }
-        if state.done { return state.grade.map { "Page done · \($0)/20" } ?? "Page done" }
+        if state.done { return "Page done" }
         if state.urgent { return "Ends tonight. Write today’s page" }
         if state.atRisk { return "Today’s page keeps it going" }
         return "Today’s page is waiting"
@@ -364,6 +385,8 @@ struct TodayPageWidget: Widget {
         .configurationDisplayName("Today’s page")
         .description("Your run, your week, and whether today’s page is written. It gets louder in the evening if your run is at risk.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        // The Home Screen versions draw right to the edge (the folded corner sits in the very corner of the page).
+        .contentMarginsDisabled()
     }
 }
 
@@ -374,6 +397,7 @@ struct TodayPageWidget: Widget {
 } timeline: {
     TodayEntry(date: Date(), snapshot: .sample)
     TodayEntry(date: Date(), snapshot: .sampleDone)
+    TodayEntry(date: Date(), snapshot: .sampleLongRun)
     TodayEntry(date: Date(), snapshot: .sampleFresh)
 }
 
@@ -382,6 +406,8 @@ struct TodayPageWidget: Widget {
 } timeline: {
     TodayEntry(date: Date(), snapshot: .sample)
     TodayEntry(date: Date(), snapshot: .sampleDone)
+    TodayEntry(date: Date(), snapshot: .sampleLongRun)
+    TodayEntry(date: Date(), snapshot: .sampleFresh)
 }
 
 #Preview("Circular", as: .accessoryCircular) {

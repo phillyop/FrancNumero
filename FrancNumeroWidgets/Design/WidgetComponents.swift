@@ -29,42 +29,229 @@ struct RunRibbon: View {
     }
 }
 
-// MARK: - The week, as hand-stamped circles
+// MARK: - Handmade paper pieces
 
-struct WeekStamps: View {
-    let days: [WidgetSnapshot.WeekDay]
-    var size: CGFloat = 22
-    var showsLetters = true
+/// Colours that stay the same in light and dark mode, because they are physical things: a yellow
+/// highlighter-paper flap, a blue pen, a sheet of gommettes. (The palette's yellow turns pale in dark
+/// mode, which would wash out red writing on it.)
+enum WSticker {
+    static let ink = Color(red: 0.106, green: 0.165, blue: 0.537)
+    static let red = Color(red: 0.824, green: 0.157, blue: 0.231)
+    static let green = Color(red: 0.086, green: 0.471, blue: 0.294)
+    static let blue = Color(red: 0.184, green: 0.333, blue: 0.784)
+    static let orange = Color(red: 0.910, green: 0.502, blue: 0.102)
+    static let flap = Color(red: 1.0, green: 0.878, blue: 0.353)
+    static let blankFlap = Color(red: 0.88, green: 0.89, blue: 0.93)
+    static let blankInk = Color(red: 0.361, green: 0.384, blue: 0.584)
+}
+
+/// One of the two halves of a square, split along the diagonal from top-left to bottom-right.
+struct CornerTriangle: Shape {
+    enum Half {
+        /// The upper right: the corner that was folded away.
+        case cutAway
+        /// The lower left: the flap that was folded over.
+        case flap
+    }
+
+    let half: Half
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        switch half {
+        case .cutAway:
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        case .flap:
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// The run, written on a folded page corner like a dog-ear: the number of days is on the flap.
+/// `size` is the width and height of the square the corner sits in.
+struct DogEarCount: View {
+    let count: Int
+    let active: Bool
+    let label: String
+    var size: CGFloat = 132
 
     var body: some View {
-        HStack(spacing: size * 0.28) {
-            ForEach(days) { day in
-                VStack(spacing: 3) {
-                    ZStack {
-                        Circle()
-                            .strokeBorder(
-                                ringColor(day),
-                                style: StrokeStyle(
-                                    lineWidth: day.done ? 2 : 1.2,
-                                    dash: (day.done || day.excused || day.isToday) ? [] : [2.5, 2.5]
-                                )
-                            )
-                        if day.done {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: size * 0.42, weight: .heavy))
-                                .foregroundStyle(WPalette.pen)
-                                .widgetAccentable()
-                        } else if day.excused {
-                            Image(systemName: "envelope.fill")
-                                .font(.system(size: size * 0.36))
-                                .foregroundStyle(WPalette.inkMuted)
-                        }
-                    }
-                    .frame(width: size, height: size)
+        ZStack(alignment: .topLeading) {
+            // What shows where the corner was folded away.
+            CornerTriangle(half: .cutAway)
+                .fill(WPalette.ink.opacity(0.16))
 
+            // The flap, lit along the fold, with a soft shadow on the page.
+            CornerTriangle(half: .flap)
+                .fill(active ? WSticker.flap : WSticker.blankFlap)
+                .overlay(
+                    CornerTriangle(half: .flap)
+                        .fill(LinearGradient(colors: [Color.white.opacity(0.5), Color.white.opacity(0)],
+                                             startPoint: .topTrailing, endPoint: .bottomLeading))
+                )
+                .shadow(color: Color.black.opacity(0.28), radius: 3, x: -1.5, y: 2)
+                .widgetAccentable(active)
+
+            // The crease.
+            Path { path in
+                path.move(to: .zero)
+                path.addLine(to: CGPoint(x: size, y: size))
+            }
+            .stroke(Color.black.opacity(0.22), lineWidth: 1)
+
+            Text("\(count)")
+                .font(WFont.numeral(size * 0.34))
+                .foregroundStyle(active ? WSticker.red : WSticker.blankInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .frame(width: size * 0.46)
+                .rotationEffect(.degrees(-7))
+                .widgetAccentable(active)
+                .position(x: size * 0.30, y: size * 0.70)
+
+            Text(label)
+                .font(WFont.hand(size * 0.115))
+                .foregroundStyle(active ? WSticker.ink : WSticker.blankInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: size * 0.6)
+                .rotationEffect(.degrees(-3))
+                .position(x: size * 0.34, y: size * 0.92)
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(count == 1 ? "1 day run" : "\(count) day run")
+    }
+}
+
+/// A strip of washi tape with zigzag ends.
+struct TapeShape: Shape {
+    var tooth: CGFloat = 3
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let steps = max(2, Int(rect.height / tooth))
+        let h = rect.height / CGFloat(steps)
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        for i in 0..<steps {
+            let y = rect.minY + h * CGFloat(i)
+            path.addLine(to: CGPoint(x: rect.maxX - tooth, y: y + h / 2))
+            path.addLine(to: CGPoint(x: rect.maxX, y: y + h))
+        }
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        for i in 0..<steps {
+            let y = rect.maxY - h * CGFloat(i)
+            path.addLine(to: CGPoint(x: rect.minX + tooth, y: y - h / 2))
+            path.addLine(to: CGPoint(x: rect.minX, y: y - h))
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Slanted lines, for the stripes on the tape.
+struct Stripes: Shape {
+    var spacing: CGFloat = 7
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        var x = rect.minX - rect.height
+        while x < rect.maxX {
+            path.move(to: CGPoint(x: x, y: rect.maxY))
+            path.addLine(to: CGPoint(x: x + rect.height, y: rect.minY))
+            x += spacing
+        }
+        return path
+    }
+}
+
+/// A line of text on a strip of striped washi tape, like a label stuck on a school book.
+struct WashiTape: View {
+    let text: String
+    var width: CGFloat = 118
+    var height: CGFloat = 22
+    var fontSize: CGFloat = 11
+
+    var body: some View {
+        Text(text)
+            .font(WFont.serif(fontSize, weight: .medium).italic())
+            .foregroundStyle(WSticker.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(width: width, height: height)
+            .background(
+                ZStack {
+                    TapeShape().fill(WPalette.sky.opacity(0.9))
+                    Stripes()
+                        .stroke(Color.white.opacity(0.35), lineWidth: 2)
+                        .clipShape(TapeShape())
+                }
+                .shadow(color: Color.black.opacity(0.18), radius: 1.5, x: 0, y: 1)
+            )
+    }
+}
+
+/// A hand-drawn wavy underline.
+struct Squiggle: Shape {
+    var waves = 7
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let step = rect.width / CGFloat(waves * 2)
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        for i in 0..<(waves * 2) {
+            let x = rect.minX + step * CGFloat(i)
+            let up = i % 2 == 0
+            path.addQuadCurve(to: CGPoint(x: x + step, y: rect.midY),
+                              control: CGPoint(x: x + step / 2, y: up ? rect.minY : rect.maxY))
+        }
+        return path
+    }
+}
+
+/// A four-pointed doodle star.
+struct Sparkle: Shape {
+    func path(in rect: CGRect) -> Path {
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        let r = min(rect.width, rect.height) / 2
+        let k = r * 0.28
+        var path = Path()
+        path.move(to: CGPoint(x: c.x, y: c.y - r))
+        path.addQuadCurve(to: CGPoint(x: c.x + r, y: c.y), control: CGPoint(x: c.x + k, y: c.y - k))
+        path.addQuadCurve(to: CGPoint(x: c.x, y: c.y + r), control: CGPoint(x: c.x + k, y: c.y + k))
+        path.addQuadCurve(to: CGPoint(x: c.x - r, y: c.y), control: CGPoint(x: c.x - k, y: c.y + k))
+        path.addQuadCurve(to: CGPoint(x: c.x, y: c.y - r), control: CGPoint(x: c.x - k, y: c.y - k))
+        path.closeSubpath()
+        return path
+    }
+}
+
+// MARK: - The week, as a sheet of gommettes
+
+/// The last seven days: each day you wrote is a coloured sticker, today is a dashed circle waiting for one.
+struct WeekStickers: View {
+    let days: [WidgetSnapshot.WeekDay]
+    var size: CGFloat = 19
+    var showsLetters = true
+
+    private static let colours: [Color] = [WSticker.red, WSticker.green, WSticker.blue, WSticker.orange]
+
+    var body: some View {
+        HStack(spacing: size * 0.26) {
+            ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
+                VStack(spacing: 2) {
+                    sticker(day, index)
+                        .frame(width: size, height: size)
                     if showsLetters {
                         Text(day.letter)
-                            .font(WFont.ui(size * 0.42, weight: day.isToday ? .bold : .regular))
+                            .font(WFont.ui(size * 0.4, weight: day.isToday ? .bold : .regular))
                             .foregroundStyle(day.isToday ? WPalette.ink : WPalette.inkMuted)
                     }
                 }
@@ -74,38 +261,35 @@ struct WeekStamps: View {
         .accessibilityLabel("\(days.filter { $0.done }.count) of the last 7 days written")
     }
 
-    private func ringColor(_ day: WidgetSnapshot.WeekDay) -> Color {
-        if day.done { return WPalette.pen }
-        return WPalette.ink.opacity(day.isToday ? 0.7 : 0.28)
-    }
-}
-
-// MARK: - The "Vu" date stamp
-
-struct StampBadge: View {
-    let word: String
-    let detail: String
-    var size: CGFloat = 70
-
-    var body: some View {
-        VStack(spacing: 1) {
-            Text(word)
-                .font(WFont.numeral(size * 0.28))
-            Rectangle()
-                .fill(WPalette.pen)
-                .frame(height: 1)
-                .padding(.horizontal, size * 0.16)
-            Text(detail)
-                .font(WFont.ui(size * 0.13, weight: .bold))
+    @ViewBuilder
+    private func sticker(_ day: WidgetSnapshot.WeekDay, _ index: Int) -> some View {
+        if day.done {
+            Circle()
+                .fill(Self.colours[index % Self.colours.count])
+                .overlay(
+                    Image(systemName: "checkmark")
+                        .font(.system(size: size * 0.46, weight: .heavy))
+                        .foregroundStyle(Color.white)
+                )
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.55), lineWidth: 1))
+                .shadow(color: Color.black.opacity(0.25), radius: 1, x: 0.5, y: 1)
+                .rotationEffect(.degrees(index.isMultiple(of: 2) ? -6 : 5))
+                .widgetAccentable()
+        } else if day.excused {
+            Circle()
+                .strokeBorder(WPalette.inkMuted, lineWidth: 1.2)
+                .overlay(
+                    Image(systemName: "envelope.fill")
+                        .font(.system(size: size * 0.36))
+                        .foregroundStyle(WPalette.inkMuted)
+                )
+        } else {
+            Circle()
+                .strokeBorder(
+                    WPalette.ink.opacity(day.isToday ? 0.75 : 0.28),
+                    style: StrokeStyle(lineWidth: day.isToday ? 1.8 : 1.2, dash: [2.5, 2.5])
+                )
         }
-        .foregroundStyle(WPalette.pen)
-        .frame(width: size, height: size)
-        .overlay(Circle().strokeBorder(WPalette.pen, lineWidth: 2.2))
-        .overlay(Circle().strokeBorder(WPalette.pen.opacity(0.55), lineWidth: 0.8).padding(size * 0.065))
-        .rotationEffect(.degrees(-10))
-        .widgetAccentable()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Page stamped \(detail)")
     }
 }
 

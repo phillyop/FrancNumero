@@ -2,6 +2,12 @@
 
 ## Round 5: Scènes (real-life numbers)
 
+- **Today's page widget redesigned around the run.** The Home Screen widget (medium and small) now looks like a page
+  from a school book: your run is written on a folded page corner (*30 jours de suite*), the date is on a strip of washi
+  tape, the week is a sheet of coloured gommettes, and there are a few pen doodles. "Page done" gets a tick. The mark out of
+  20, the red "Vu" stamp and the level bar are gone, and the Lock Screen version no longer shows the mark either. Streak
+  freezes left this month show as a small envelope.
+
 A new **Scènes** tab. Each scene is audio first: a French voice says a number inside a real sentence and you write it
 down. Details are in the README ("Scènes").
 
