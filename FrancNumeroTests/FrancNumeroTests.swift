@@ -1192,3 +1192,222 @@ final class TimeSceneTests: XCTestCase {
         XCTAssertEqual(play([3, 5, 1, 5])?.marks, 0)              // hour and minutes swapped
     }
 }
+
+// MARK: - The daily quest
+
+final class QuestPlannerTests: XCTestCase {
+    private let cal = testCalendar
+    private let everything = QuestContext(scenesOpen: true, voiceAvailable: true, shakiest: [16, 71, 97])
+    private let basicOnly = QuestContext(scenesOpen: false, voiceAvailable: false, shakiest: [])
+
+    /// The quests for a run of days, each avoiding the one before it, as the app will do.
+    private func quests(_ context: QuestContext, days: Int, from start: String = "2026-12-01") -> [QuestRecord] {
+        var result: [QuestRecord] = []
+        var day = start
+        var previous: QuestKind?
+        for _ in 0..<days {
+            let quest = QuestPlanner.makeQuest(day: day, context: context, avoiding: previous)
+            result.append(quest)
+            previous = quest.kind
+            day = DayKey.adding(1, to: day, calendar: cal)
+        }
+        return result
+    }
+
+    func testTheHashIsTheSameOnEveryLaunch() {
+        XCTAssertEqual(QuestPlanner.stableHash("2026-12-08"), 1_755_028_692_368_672_052)
+        XCTAssertNotEqual(QuestPlanner.stableHash("2026-12-08"), QuestPlanner.stableHash("2026-12-09"))
+    }
+
+    func testOnlyBasicQuestsWhenNothingElseIsOpen() {
+        XCTAssertEqual(Set(QuestPlanner.eligible(basicOnly)), [.cleanPage, .highMark, .twoPages])
+    }
+
+    func testScenesAddSceneQuests() {
+        let scenes = QuestContext(scenesOpen: true, voiceAvailable: false, shakiest: [])
+        XCTAssertEqual(Set(QuestPlanner.eligible(scenes)),
+                       [.cleanPage, .highMark, .twoPages, .sceneRound, .sceneHighMark])
+    }
+
+    func testListeningAndNoPardonNeedAFrenchVoice() {
+        let voice = QuestContext(scenesOpen: false, voiceAvailable: true, shakiest: [])
+        XCTAssertEqual(Set(QuestPlanner.eligible(voice)), [.cleanPage, .highMark, .twoPages, .listening])
+        XCTAssertTrue(QuestPlanner.eligible(everything).contains(.sceneNoPardon))
+        XCTAssertFalse(QuestPlanner.eligible(QuestContext(scenesOpen: true, voiceAvailable: false, shakiest: []))
+            .contains(.sceneNoPardon))
+    }
+
+    func testWeakNumbersNeedThreeShakyNumbers() {
+        XCTAssertFalse(QuestPlanner.eligible(QuestContext(scenesOpen: false, voiceAvailable: false, shakiest: [16, 71]))
+            .contains(.weakNumbers))
+        XCTAssertTrue(QuestPlanner.eligible(QuestContext(scenesOpen: false, voiceAvailable: false, shakiest: [16, 71, 97]))
+            .contains(.weakNumbers))
+    }
+
+    func testTheSameDayAlwaysGivesTheSameQuest() {
+        let a = QuestPlanner.makeQuest(day: "2026-12-08", context: everything, avoiding: .cleanPage)
+        let b = QuestPlanner.makeQuest(day: "2026-12-08", context: everything, avoiding: .cleanPage)
+        XCTAssertEqual(a, b)
+    }
+
+    func testNeverTheSameKindTwiceRunning() {
+        for context in [everything, basicOnly] {
+            let run = quests(context, days: 120)
+            for (yesterday, today) in zip(run, run.dropFirst()) {
+                XCTAssertNotEqual(yesterday.kind, today.kind, today.day)
+            }
+        }
+    }
+
+    func testEveryKindComesUpOverThreeMonths() {
+        XCTAssertEqual(Set(quests(everything, days: 90).map { $0.kind }), Set(QuestKind.allCases))
+        XCTAssertEqual(Set(quests(basicOnly, days: 90).map { $0.kind }), [.cleanPage, .highMark, .twoPages])
+    }
+
+    func testEachKindHasItsTargetAndTask() {
+        var firstOfEach: [QuestKind: QuestRecord] = [:]
+        for quest in quests(everything, days: 90) where firstOfEach[quest.kind] == nil {
+            firstOfEach[quest.kind] = quest
+        }
+        let targets: [QuestKind: Int] = [
+            .cleanPage: 1, .highMark: 1, .twoPages: 2, .weakNumbers: 3,
+            .listening: 10, .sceneRound: 1, .sceneHighMark: 1, .sceneNoPardon: 1
+        ]
+        for (kind, target) in targets {
+            XCTAssertEqual(firstOfEach[kind]?.target, target, "\(kind)")
+            XCTAssertFalse(firstOfEach[kind]?.task.isEmpty ?? true, "\(kind)")
+        }
+        XCTAssertEqual(firstOfEach[.weakNumbers]?.numbers, [16, 71, 97])
+        XCTAssertEqual(firstOfEach[.weakNumbers]?.task, "Get these numbers right first try: 16, 71, 97.")
+    }
+
+    func testTheShakiestNumbersAreTheOnesSeenButNotSolid() {
+        var records = Array(repeating: MasteryRecord(), count: 101)
+        records[16].seen = 4; records[16].box = 0; records[16].misses = 3
+        records[71].seen = 3; records[71].box = 0; records[71].misses = 1
+        records[97].seen = 2; records[97].box = 1
+        records[15].seen = 5; records[15].box = 4       // solid: not a candidate
+        // 20 is unseen: not a candidate
+
+        let all = Array(0...100)
+        XCTAssertEqual(QuestPlanner.shakiest(records: records, unlocked: all), [16, 71, 97])
+        XCTAssertEqual(QuestPlanner.shakiest(records: records, unlocked: all, count: 2), [16, 71])
+        XCTAssertEqual(QuestPlanner.shakiest(records: records, unlocked: Array(0...50)), [16])
+        XCTAssertEqual(QuestPlanner.shakiest(records: Array(repeating: MasteryRecord(), count: 101), unlocked: all), [])
+    }
+}
+
+final class QuestRulesTests: XCTestCase {
+    private func record(_ kind: QuestKind, target: Int = 1, numbers: [Int] = []) -> QuestRecord {
+        QuestRecord(day: "2026-12-08", kind: kind, target: target, numbers: numbers)
+    }
+
+    private func run(_ events: [QuestEvent], on start: QuestRecord) -> QuestRecord {
+        events.reduce(start) { QuestRules.apply($1, to: $0) }
+    }
+
+    func testACleanPageNeedsNoRatures() {
+        let start = record(.cleanPage)
+        XCTAssertFalse(QuestRules.apply(.page(grade: 18, ratures: 1), to: start).isDone)
+        XCTAssertTrue(QuestRules.apply(.page(grade: 12, ratures: 0), to: start).isDone)
+    }
+
+    func testAHighMarkNeedsSixteen() {
+        let start = record(.highMark)
+        XCTAssertFalse(QuestRules.apply(.page(grade: 15, ratures: 0), to: start).isDone)
+        XCTAssertTrue(QuestRules.apply(.page(grade: 16, ratures: 2), to: start).isDone)
+        XCTAssertTrue(QuestRules.apply(.page(grade: 20, ratures: 0), to: start).isDone)
+    }
+
+    func testTwoPagesNeedsTwoPages() {
+        var quest = record(.twoPages, target: 2)
+        quest = QuestRules.apply(.page(grade: 3, ratures: 2), to: quest)
+        XCTAssertEqual(quest.progress, 1)
+        XCTAssertFalse(quest.isDone)
+        quest = QuestRules.apply(.page(grade: 3, ratures: 2), to: quest)
+        XCTAssertTrue(quest.isDone)
+        quest = QuestRules.apply(.page(grade: 3, ratures: 2), to: quest)
+        XCTAssertEqual(quest.progress, 2)
+    }
+
+    func testWeakNumbersCountOnlyFirstTryRightAnswersOnTheTargets() {
+        var quest = record(.weakNumbers, target: 3, numbers: [16, 71, 97])
+        quest = QuestRules.apply(.answer(number: 16, kind: .read, outcome: .first), to: quest)
+        XCTAssertEqual(quest.progress, 1)
+        quest = QuestRules.apply(.answer(number: 16, kind: .listen, outcome: .first), to: quest)   // already got it
+        XCTAssertEqual(quest.progress, 1)
+        quest = QuestRules.apply(.answer(number: 71, kind: .read, outcome: .second), to: quest)    // not first try
+        quest = QuestRules.apply(.answer(number: 71, kind: .read, outcome: .failed), to: quest)
+        quest = QuestRules.apply(.answer(number: 5, kind: .read, outcome: .first), to: quest)      // not a target
+        quest = QuestRules.apply(.answer(number: 97, kind: .intro, outcome: .first), to: quest)    // a teaching card
+        XCTAssertEqual(quest.progress, 1)
+        quest = QuestRules.apply(.answer(number: 71, kind: .listen, outcome: .first), to: quest)
+        quest = QuestRules.apply(.answer(number: 97, kind: .dictation, outcome: .first), to: quest)
+        XCTAssertTrue(quest.isDone)
+        XCTAssertEqual(quest.hit.sorted(), [16, 71, 97])
+    }
+
+    func testListeningCountsCorrectAnswersToWhatYouHear() {
+        var quest = record(.listening, target: 10)
+        quest = QuestRules.apply(.answer(number: 5, kind: .read, outcome: .first), to: quest)        // you see it
+        quest = QuestRules.apply(.answer(number: 5, kind: .decode, outcome: .first), to: quest)      // you see it
+        quest = QuestRules.apply(.answer(number: 5, kind: .transcribe, outcome: .failed), to: quest) // wrong
+        XCTAssertEqual(quest.progress, 0)
+        quest = QuestRules.apply(.answer(number: 5, kind: .listen, outcome: .first), to: quest)
+        quest = QuestRules.apply(.answer(number: 6, kind: .dictation, outcome: .second), to: quest)
+        quest = QuestRules.apply(.answer(number: 7, kind: .transcribe, outcome: .first), to: quest)
+        XCTAssertEqual(quest.progress, 3)
+
+        let almost = run(Array(repeating: .answer(number: 9, kind: .dictation, outcome: .first), count: 14), on: record(.listening, target: 10))
+        XCTAssertTrue(almost.isDone)
+        XCTAssertEqual(almost.progress, 10)             // never more than the target
+    }
+
+    func testSceneQuests() {
+        XCTAssertTrue(QuestRules.apply(.sceneRound(grade: 4, pardons: 5, peeked: true), to: record(.sceneRound)).isDone)
+
+        let high = record(.sceneHighMark)
+        XCTAssertFalse(QuestRules.apply(.sceneRound(grade: 14, pardons: 0, peeked: false), to: high).isDone)
+        XCTAssertTrue(QuestRules.apply(.sceneRound(grade: 15, pardons: 4, peeked: false), to: high).isDone)
+
+        let calm = record(.sceneNoPardon)
+        XCTAssertFalse(QuestRules.apply(.sceneRound(grade: 20, pardons: 1, peeked: false), to: calm).isDone)
+        XCTAssertFalse(QuestRules.apply(.sceneRound(grade: 20, pardons: 0, peeked: true), to: calm).isDone)
+        XCTAssertTrue(QuestRules.apply(.sceneRound(grade: 5, pardons: 0, peeked: false), to: calm).isDone)
+    }
+
+    func testEventsOfTheWrongKindAreIgnored() {
+        XCTAssertEqual(QuestRules.apply(.sceneRound(grade: 20, pardons: 0, peeked: false), to: record(.cleanPage)).progress, 0)
+        XCTAssertEqual(QuestRules.apply(.page(grade: 20, ratures: 0), to: record(.sceneRound)).progress, 0)
+        XCTAssertEqual(QuestRules.apply(.answer(number: 5, kind: .listen, outcome: .first), to: record(.highMark)).progress, 0)
+    }
+
+    func testAFinishedQuestDoesNotChange() {
+        let done = QuestRules.apply(.page(grade: 20, ratures: 0), to: record(.highMark))
+        XCTAssertTrue(done.isDone)
+        XCTAssertEqual(QuestRules.apply(.page(grade: 1, ratures: 5), to: done), done)
+    }
+
+    func testTheRewardIsThirtyPoints() {
+        XCTAssertEqual(QuestRules.rewardPoints, 30)
+    }
+}
+
+final class QuestRecordTests: XCTestCase {
+    func testASavedQuestComesBackUnchanged() throws {
+        var quest = QuestRecord(day: "2026-12-08", kind: .weakNumbers, target: 3, numbers: [16, 71, 97])
+        quest = QuestRules.apply(.answer(number: 71, kind: .read, outcome: .first), to: quest)
+        quest.rewarded = false
+        let data = try JSONEncoder().encode(quest)
+        XCTAssertEqual(try JSONDecoder().decode(QuestRecord.self, from: data), quest)
+    }
+
+    func testAMinimalSavedQuestStillLoads() throws {
+        let json = Data("{\"day\":\"2026-12-08\",\"kind\":\"twoPages\",\"target\":2}".utf8)
+        let quest = try JSONDecoder().decode(QuestRecord.self, from: json)
+        XCTAssertEqual(quest.progress, 0)
+        XCTAssertEqual(quest.numbers, [])
+        XCTAssertFalse(quest.rewarded)
+        XCTAssertFalse(quest.isDone)
+    }
+}
