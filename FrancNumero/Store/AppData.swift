@@ -38,13 +38,15 @@ struct AppData: Codable, Equatable {
     var hasSeenSpellingRules = false
     /// Chapter id -> the day of its last test-out attempt (one attempt per day).
     var testOutDay: [String: String] = [:]
+    /// One daily quest per day, newest last.
+    var quests: [QuestRecord] = []
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
         case version, hasOnboarded, points, records, unlockedCount, streak
         case completedDays, excusedDays, sessions, gommettes, tornDay, tornCount
-        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay
+        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay, quests
     }
 
     init(from decoder: Decoder) throws {
@@ -67,6 +69,8 @@ struct AppData: Codable, Equatable {
         haptics = try c.decodeIfPresent(Bool.self, forKey: .haptics) ?? true
         hasSeenSpellingRules = try c.decodeIfPresent(Bool.self, forKey: .hasSeenSpellingRules) ?? false
         testOutDay = try c.decodeIfPresent([String: String].self, forKey: .testOutDay) ?? [:]
+        // A quest log that can't be read is dropped, so it can never cost a learner their progress.
+        quests = (try? c.decodeIfPresent([QuestRecord].self, forKey: .quests)) ?? []
 
         // Keep the invariants the rest of the app relies on.
         if records.count < 101 {

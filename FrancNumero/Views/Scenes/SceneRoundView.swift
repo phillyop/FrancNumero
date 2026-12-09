@@ -126,7 +126,8 @@ struct SceneRoundView: View {
     }
 
     private func finish(_ finished: SceneRound) {
-        reward = store.completeSceneRound(grade: finished.grade)
+        reward = store.completeSceneRound(grade: finished.grade, pardons: finished.totalPardons,
+                                          peeked: finished.anyPeek)
         openedTier = scenes.record(kind: finished.kind, tier: finished.tier,
                                    grade: finished.grade, day: store.todayKey)
     }

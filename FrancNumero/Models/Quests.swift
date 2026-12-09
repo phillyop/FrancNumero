@@ -230,3 +230,40 @@ enum QuestPlanner {
         return Array(ranked.prefix(count))
     }
 }
+
+// MARK: - The log of quests
+
+/// The saved quests, one per day, newest last. Pure functions, so the lifecycle can be tested.
+enum QuestLog {
+    static let limit = 120
+
+    static func quest(on day: String, in log: [QuestRecord]) -> QuestRecord? {
+        log.last { $0.day == day }
+    }
+
+    /// Adds the quest for `day` if there isn't one yet. The context is only worked out when it is needed.
+    static func ensuring(_ log: [QuestRecord], day: String, yesterday: String,
+                         context: @autoclosure () -> QuestContext) -> [QuestRecord] {
+        guard quest(on: day, in: log) == nil else { return log }
+        let avoid = quest(on: yesterday, in: log)?.kind
+        var next = log
+        next.append(QuestPlanner.makeQuest(day: day, context: context(), avoiding: avoid))
+        if next.count > limit { next.removeFirst(next.count - limit) }
+        return next
+    }
+
+    /// Moves the quest for `day` forward. The reward is paid the first time the quest is finished.
+    static func applying(_ event: QuestEvent, to log: [QuestRecord], day: String) -> (log: [QuestRecord], paid: Int) {
+        guard let index = log.lastIndex(where: { $0.day == day }) else { return (log, 0) }
+        var quest = QuestRules.apply(event, to: log[index])
+        guard quest != log[index] else { return (log, 0) }
+        var paid = 0
+        if quest.isDone && !quest.rewarded {
+            quest.rewarded = true
+            paid = QuestRules.rewardPoints
+        }
+        var next = log
+        next[index] = quest
+        return (next, paid)
+    }
+}

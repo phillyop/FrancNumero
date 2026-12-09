@@ -23,6 +23,8 @@ struct LessonSummary {
     /// True when a streak freeze covered missed days to save the run.
     let excuseUsed: Bool
     let failed: [Int]
+    /// Bonus points from finishing the daily quest with this page (0 if it didn't).
+    let questReward: Int
 }
 
 /// The result of a chapter test-out.
@@ -282,10 +284,12 @@ final class AppStore: ObservableObject {
     /// Called after every graded answer so partial pages still teach the app something.
     func record(_ result: ExerciseResult) {
         let today = todayKey
+        ensureTodayQuest()   // before the answer is recorded, so the quest sees the numbers as they were
         mutate { d in
             d.records[result.number].apply(result.outcome, today: today)
             Self.advanceUnlocks(&d)
         }
+        applyQuest(.answer(number: result.number, kind: result.kind, outcome: result.outcome))
     }
 
     func registerTear() {
@@ -326,6 +330,10 @@ final class AppStore: ObservableObject {
             stickers = Self.awardGommettes(&d, today: today, grade: grade, rebound: rebound)
         }
 
+        // A guided page counts as a page, but never as a clean or high-scoring one.
+        let questReward = applyQuest(.page(grade: guided ? min(grade, QuestRules.pageMarkNeeded - 1) : grade,
+                                           ratures: guided ? 1 : engine.ratures))
+
         let levelAfter = Levels.level(for: data.points)
         scheduleNotifications()
         refreshWidgets()
@@ -339,7 +347,8 @@ final class AppStore: ObservableObject {
             newGommettes: stickers.compactMap { Gommettes.def(for: $0) },
             leveledUpTo: levelAfter != levelBefore ? levelAfter : nil,
             excuseUsed: frozenDays != nil,
-            failed: engine.failedNumbers
+            failed: engine.failedNumbers,
+            questReward: questReward
         )
     }
 
@@ -348,7 +357,7 @@ final class AppStore: ObservableObject {
 
     /// Banks a finished scene round. It counts as a page: points, the run, the day's log and stickers.
     /// (The freeze handling mirrors `completeLesson`.)
-    func completeSceneRound(grade: Int) -> SceneReward {
+    func completeSceneRound(grade: Int, pardons: Int = 0, peeked: Bool = false) -> SceneReward {
         let today = todayKey
         let isDaily = !completedToday
         let full = Double(grade * Self.scenePointsPerMark)
@@ -370,9 +379,47 @@ final class AppStore: ObservableObject {
             _ = Self.awardGommettes(&d, today: today, grade: grade, rebound: false)
         }
 
+        let questReward = applyQuest(.sceneRound(grade: grade, pardons: pardons, peeked: peeked))
+
         scheduleNotifications()
         refreshWidgets()
-        return SceneReward(grade: grade, points: earned, isDaily: isDaily, streak: data.streak.current)
+        return SceneReward(grade: grade, points: earned, isDaily: isDaily, streak: data.streak.current,
+                           questReward: questReward)
+    }
+
+    // MARK: - Daily quest
+
+    /// Today's quest, if it has been set.
+    var todayQuest: QuestRecord? {
+        QuestLog.quest(on: todayKey, in: data.quests)
+    }
+
+    /// Sets today's quest if it hasn't been set yet. Safe to call as often as you like.
+    func ensureTodayQuest() {
+        let today = todayKey
+        guard QuestLog.quest(on: today, in: data.quests) == nil else { return }
+        let updated = QuestLog.ensuring(
+            data.quests, day: today, yesterday: DayKey.adding(-1, to: today),
+            context: QuestContext(
+                scenesOpen: (unlockedNumbers.last ?? 0) >= SceneKind.phone.minimumUnlocked,
+                voiceAvailable: SpeechService.shared.isAvailable,
+                shakiest: QuestPlanner.shakiest(records: data.records, unlocked: unlockedNumbers)
+            )
+        )
+        mutate { $0.quests = updated }
+    }
+
+    /// Moves today's quest forward. Returns the bonus points paid if this event finished it, otherwise 0.
+    @discardableResult
+    private func applyQuest(_ event: QuestEvent) -> Int {
+        ensureTodayQuest()
+        let result = QuestLog.applying(event, to: data.quests, day: todayKey)
+        guard result.log != data.quests else { return 0 }
+        mutate { d in
+            d.quests = result.log
+            d.points += result.paid
+        }
+        return result.paid
     }
 
     private static func advanceUnlocks(_ d: inout AppData) {

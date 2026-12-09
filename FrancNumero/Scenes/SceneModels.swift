@@ -281,6 +281,9 @@ struct SceneRound: Equatable {
     private(set) var results: [SceneGrade] = []
     private(set) var pardonsUsed = 0
     private(set) var peeked = false
+    /// Across the whole round, for the daily quest.
+    private(set) var totalPardons = 0
+    private(set) var anyPeek = false
 
     init(kind: SceneKind, tier: Int, items: [SceneItem], readAlong: Bool = false) {
         self.kind = kind
@@ -308,12 +311,14 @@ struct SceneRound: Equatable {
     mutating func askPardon() -> Bool {
         guard !isFinished, !hasAnswered, pardonsUsed < Self.maxPardons else { return false }
         pardonsUsed += 1
+        totalPardons += 1
         return true
     }
 
     mutating func peek() {
         guard !isFinished, !hasAnswered else { return }
         peeked = true
+        anyPeek = true
     }
 
     /// Checks the pad against the current item. Nil if there is nothing to check yet.
@@ -367,4 +372,6 @@ struct SceneReward: Equatable {
     /// False for a bonus round (half points), true for the first page of the day.
     let isDaily: Bool
     let streak: Int
+    /// Bonus points from finishing the daily quest with this round (0 if it didn't).
+    var questReward = 0
 }

@@ -1411,3 +1411,132 @@ final class QuestRecordTests: XCTestCase {
         XCTAssertFalse(quest.isDone)
     }
 }
+
+// MARK: - The quest log and saving it
+
+final class QuestLogTests: XCTestCase {
+    private let everything = QuestContext(scenesOpen: true, voiceAvailable: true, shakiest: [16, 71, 97])
+
+    private func old(_ day: String, _ kind: QuestKind = .cleanPage) -> QuestRecord {
+        QuestRecord(day: day, kind: kind, target: 1)
+    }
+
+    func testTodaysQuestIsAddedOnce() {
+        let once = QuestLog.ensuring([], day: "2026-12-08", yesterday: "2026-12-07", context: everything)
+        XCTAssertEqual(once.count, 1)
+        XCTAssertEqual(once.last?.day, "2026-12-08")
+        let twice = QuestLog.ensuring(once, day: "2026-12-08", yesterday: "2026-12-07", context: everything)
+        XCTAssertEqual(twice, once)
+    }
+
+    func testTheContextIsOnlyWorkedOutWhenAQuestIsNeeded() {
+        var calls = 0
+        func context() -> QuestContext { calls += 1; return everything }
+        let log = QuestLog.ensuring([], day: "2026-12-08", yesterday: "2026-12-07", context: context())
+        XCTAssertEqual(calls, 1)
+        _ = QuestLog.ensuring(log, day: "2026-12-08", yesterday: "2026-12-07", context: context())
+        XCTAssertEqual(calls, 1)
+    }
+
+    func testTodayAvoidsYesterdaysKind() {
+        let plain = QuestPlanner.kind(for: "2026-12-08", context: everything, avoiding: nil)
+        let log = QuestLog.ensuring([old("2026-12-07", plain)], day: "2026-12-08", yesterday: "2026-12-07", context: everything)
+        XCTAssertNotEqual(log.last?.kind, plain)
+    }
+
+    func testOnlyTheLastHundredAndTwentyQuestsAreKept() {
+        var log: [QuestRecord] = []
+        var day = "2026-01-01"
+        for _ in 0..<130 {
+            log.append(old(day))
+            day = DayKey.adding(1, to: day, calendar: testCalendar)
+        }
+        let next = QuestLog.ensuring(log, day: "2027-06-01", yesterday: "2027-05-31", context: everything)
+        XCTAssertEqual(next.count, QuestLog.limit)
+        XCTAssertEqual(next.last?.day, "2027-06-01")
+    }
+
+    func testTheRewardIsPaidOnlyOnce() {
+        let log = [old("2026-12-08", .highMark)]
+        let first = QuestLog.applying(.page(grade: 17, ratures: 0), to: log, day: "2026-12-08")
+        XCTAssertEqual(first.paid, QuestRules.rewardPoints)
+        XCTAssertEqual(first.log.last?.rewarded, true)
+        let again = QuestLog.applying(.page(grade: 20, ratures: 0), to: first.log, day: "2026-12-08")
+        XCTAssertEqual(again.paid, 0)
+        XCTAssertEqual(again.log, first.log)
+    }
+
+    func testAnEventThatChangesNothingPaysNothing() {
+        let log = [old("2026-12-08", .highMark)]
+        let result = QuestLog.applying(.page(grade: 10, ratures: 0), to: log, day: "2026-12-08")
+        XCTAssertEqual(result.paid, 0)
+        XCTAssertEqual(result.log, log)
+    }
+
+    func testOnlyTodaysQuestMoves() {
+        let log = [old("2026-12-07", .cleanPage), old("2026-12-08", .cleanPage)]
+        let result = QuestLog.applying(.page(grade: 10, ratures: 0), to: log, day: "2026-12-08")
+        XCTAssertEqual(result.log.first?.progress, 0)
+        XCTAssertEqual(result.log.last?.isDone, true)
+    }
+
+    func testNothingHappensWhenThereIsNoQuestForToday() {
+        let log = [old("2026-12-07")]
+        let result = QuestLog.applying(.page(grade: 20, ratures: 0), to: log, day: "2026-12-08")
+        XCTAssertEqual(result.log, log)
+        XCTAssertEqual(result.paid, 0)
+    }
+}
+
+final class QuestSavingTests: XCTestCase {
+    func testAProfileSavedBeforeQuestsStillLoads() throws {
+        let json = Data("{\"version\":1,\"points\":50}".utf8)
+        let data = try JSONDecoder().decode(AppData.self, from: json)
+        XCTAssertEqual(data.points, 50)
+        XCTAssertEqual(data.quests, [])
+    }
+
+    func testAnUnreadableQuestLogNeverWipesTheProfile() throws {
+        let json = Data("{\"version\":1,\"points\":50,\"quests\":5}".utf8)
+        let data = try JSONDecoder().decode(AppData.self, from: json)
+        XCTAssertEqual(data.points, 50)
+        XCTAssertEqual(data.quests, [])
+    }
+
+    func testTheQuestLogSurvivesSaving() throws {
+        var data = AppData()
+        data.points = 120
+        data.quests = [QuestRecord(day: "2026-12-08", kind: .weakNumbers, target: 3, numbers: [16, 71, 97])]
+        let saved = try JSONEncoder().encode(data)
+        XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: saved), data)
+    }
+
+    func testARoundRemembersPardonsAndPeeksAcrossItems() {
+        func item() -> SceneItem {
+            SceneItem(kind: .phone, context: "c", spoken: "s", answers: ["06", "12"],
+                      chunks: [], numbers: [nil, 12], layout: .slots([2, 2]), parts: [])
+        }
+        func typed() -> PadState {
+            var pad = PadState(lengths: [2, 2])
+            [0, 6, 1, 2].forEach { pad.digit($0) }
+            return pad
+        }
+        var round = SceneRound(kind: .phone, tier: 1, items: [item(), item()])
+        XCTAssertEqual(round.totalPardons, 0)
+        XCTAssertFalse(round.anyPeek)
+
+        _ = round.askPardon()
+        _ = round.submit(typed())
+        round.next()
+        _ = round.askPardon()
+        _ = round.askPardon()
+        round.peek()
+        XCTAssertEqual(round.totalPardons, 3)
+        XCTAssertTrue(round.anyPeek)
+        XCTAssertEqual(round.pardonsUsed, 2)           // this item only
+    }
+
+    func testARewardStartsWithNoQuestBonus() {
+        XCTAssertEqual(SceneReward(grade: 15, points: 75, isDaily: true, streak: 3).questReward, 0)
+    }
+}
