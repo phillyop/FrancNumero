@@ -1540,3 +1540,24 @@ final class QuestSavingTests: XCTestCase {
         XCTAssertEqual(SceneReward(grade: 15, points: 75, isDaily: true, streak: 3).questReward, 0)
     }
 }
+
+// MARK: - The quest on screen
+
+final class QuestDisplayTests: XCTestCase {
+    func testWhichQuestsSendYouToTheScenes() {
+        let scenes: Set<QuestKind> = [.sceneRound, .sceneHighMark, .sceneNoPardon]
+        for kind in QuestKind.allCases {
+            XCTAssertEqual(kind.usesScenes, scenes.contains(kind), "\(kind)")
+        }
+    }
+
+    func testHowFarAlongAQuestIs() {
+        var quest = QuestRecord(day: "2026-12-08", kind: .listening, target: 10)
+        XCTAssertEqual(quest.fraction, 0)
+        quest.progress = 4
+        XCTAssertEqual(quest.fraction, 0.4, accuracy: 0.0001)
+        quest.progress = 10
+        XCTAssertEqual(quest.fraction, 1)
+        XCTAssertEqual(QuestRecord(day: "2026-12-08", kind: .weakNumbers, target: 0).fraction, 0)
+    }
+}

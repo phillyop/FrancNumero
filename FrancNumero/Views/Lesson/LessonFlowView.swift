@@ -16,6 +16,8 @@ struct LessonFlowView: View {
     @State private var testSummary: TestOutSummary?
     @State private var failedOnPage: [Int] = []
     @State private var started = false
+    @State private var questWasDone = false
+    @State private var questFinishedNow = false
 
     var body: some View {
         ZStack {
@@ -35,7 +37,7 @@ struct LessonFlowView: View {
                 )
             case .result:
                 if let summary {
-                    ResultView(summary: summary, onDone: { dismiss() })
+                    ResultView(summary: summary, questDone: questFinishedNow, onDone: { dismiss() })
                 }
             case .testResult:
                 if let testSummary {
@@ -46,6 +48,7 @@ struct LessonFlowView: View {
         .onAppear {
             if !started {
                 started = true
+                questWasDone = store.todayQuest?.isDone ?? false
                 engine = store.makeLesson(for: request)
             }
         }
@@ -71,6 +74,7 @@ struct LessonFlowView: View {
                 stage = .testResult
             } else {
                 summary = store.completeLesson(engine)
+                questFinishedNow = !questWasDone && (store.todayQuest?.isDone ?? false)
                 stage = .result
             }
         default:

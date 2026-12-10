@@ -8,7 +8,7 @@ struct RootView: View {
     var body: some View {
         ZStack {
             TabView(selection: $tab) {
-                HomeView(openTableau: { tab = 1 })
+                HomeView(openTableau: { tab = 1 }, openScenes: { tab = 3 })
                     .tabItem { Label("Today", systemImage: "pencil.line") }
                     .tag(0)
                 TableauView()

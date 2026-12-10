@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject private var store: AppStore
     var openTableau: () -> Void = {}
+    var openScenes: () -> Void = {}
 
     var body: some View {
         ZStack {
@@ -12,6 +13,7 @@ struct HomeView: View {
                     header
                     freezeCard
                     todayBlock
+                    questBlock
                     weekBlock
                     focusBlock
                     factBlock
@@ -23,6 +25,8 @@ struct HomeView: View {
             }
             .scrollIndicators(.hidden)
         }
+        .onAppear { store.ensureTodayQuest() }
+        .onChange(of: store.todayKey) { _, _ in store.ensureTodayQuest() }
     }
 
     // MARK: Header
@@ -205,6 +209,30 @@ struct HomeView: View {
             return "Your run ended. Start a new one today."
         default:
             return nil
+        }
+    }
+
+    // MARK: Daily quest
+
+    @ViewBuilder
+    private var questBlock: some View {
+        if let quest = store.todayQuest {
+            QuestCard(
+                quest: quest,
+                startTitle: quest.kind.usesScenes
+                    ? "Open the Scènes tab"
+                    : (store.completedToday ? "Write a bonus page" : "Write today’s page"),
+                stampDate: stampDate,
+                onStart: { startQuest(quest) }
+            )
+        }
+    }
+
+    private func startQuest(_ quest: QuestRecord) {
+        if quest.kind.usesScenes {
+            openScenes()
+        } else {
+            store.lessonRequest = LessonRequest()
         }
     }
 

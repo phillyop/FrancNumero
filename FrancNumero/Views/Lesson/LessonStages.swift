@@ -192,6 +192,8 @@ struct GradeMark: View {
 
 struct ResultView: View {
     let summary: LessonSummary
+    /// True when this page finished the day's quest.
+    var questDone = false
     var onDone: () -> Void
 
     @EnvironmentObject private var store: AppStore
@@ -250,6 +252,10 @@ struct ResultView: View {
 
                     if summary.excuseUsed {
                         note("A streak freeze (a mot d’excuse) covered the day you missed, so your run survived.")
+                    }
+
+                    if questDone {
+                        note("Devoir du jour accompli: +\(QuestRules.rewardPoints) bons points.")
                     }
 
                     if let level = summary.leveledUpTo {

@@ -12,6 +12,7 @@ struct CahierView: View {
                     titleRow
                     levelBlock
                     streakBlock
+                    homeworkBlock
                     marksBlock
                     gommettesBlock
                     nextBlock
@@ -130,6 +131,52 @@ struct CahierView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 4)
+        }
+    }
+
+    // MARK: Homework
+
+    private var homeworkBlock: some View {
+        let days = store.lastDays(14)
+        let finished = Set(days.map { $0.id }.filter { QuestLog.quest(on: $0, in: store.data.quests)?.isDone == true })
+        return VStack(alignment: .leading, spacing: 14) {
+            Hairline()
+            Text("Devoirs du jour")
+                .font(Typeface.serif(.title2, weight: .semibold))
+                .foregroundStyle(Palette.ink)
+                .padding(.top, 6)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(finished.count)")
+                    .font(Typeface.numeral(48, relativeTo: .title))
+                    .foregroundStyle(Palette.ink)
+                Text("of the last 14 days")
+                    .font(Typeface.serif(.title3))
+                    .foregroundStyle(Palette.inkMuted)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 10) {
+                ForEach(days) { day in
+                    let done = finished.contains(day.id)
+                    Circle()
+                        .strokeBorder(
+                            done ? Palette.pen : Palette.ink.opacity(day.isToday ? 0.6 : 0.22),
+                            style: StrokeStyle(lineWidth: done ? 2.5 : 1.5, dash: done ? [] : [3, 3])
+                        )
+                        .overlay {
+                            if done {
+                                Image(systemName: "checkmark")
+                                    .font(.caption.weight(.heavy))
+                                    .foregroundStyle(Palette.pen)
+                            }
+                        }
+                        .aspectRatio(1, contentMode: .fit)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Daily homework done on \(finished.count) of the last 14 days.")
+            Text("A stamp for every day you finished the daily quest. It’s optional and never affects your run.")
+                .font(Typeface.ui(.footnote))
+                .foregroundStyle(Palette.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

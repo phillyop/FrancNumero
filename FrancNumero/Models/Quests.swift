@@ -267,3 +267,23 @@ enum QuestLog {
         return (next, paid)
     }
 }
+
+// MARK: - Helpers for the screens
+
+extension QuestKind {
+    /// Whether the quest is done in the Scènes tab rather than on a page.
+    var usesScenes: Bool {
+        switch self {
+        case .sceneRound, .sceneHighMark, .sceneNoPardon: return true
+        case .cleanPage, .highMark, .twoPages, .weakNumbers, .listening: return false
+        }
+    }
+}
+
+extension QuestRecord {
+    /// How far along the quest is, from 0 to 1.
+    var fraction: Double {
+        guard target > 0 else { return 0 }
+        return min(1, Double(progress) / Double(target))
+    }
+}

@@ -15,6 +15,8 @@ struct SceneRoundView: View {
     @State private var openedTier = false
     @State private var confirmLeave = false
     @State private var started = false
+    @State private var questWasDone = false
+    @State private var questFinishedNow = false
 
     var body: some View {
         ZStack {
@@ -55,6 +57,8 @@ struct SceneRoundView: View {
         answer = nil
         reward = nil
         openedTier = false
+        questWasDone = store.todayQuest?.isDone ?? false
+        questFinishedNow = false
         play()
     }
 
@@ -130,6 +134,7 @@ struct SceneRoundView: View {
                                           peeked: finished.anyPeek)
         openedTier = scenes.record(kind: finished.kind, tier: finished.tier,
                                    grade: finished.grade, day: store.todayKey)
+        questFinishedNow = !questWasDone && (store.todayQuest?.isDone ?? false)
     }
 
     // MARK: Playing
@@ -385,6 +390,12 @@ struct SceneRoundView: View {
                         Text(reward.streak == 1 ? "Day 1 of your run" : "Day \(reward.streak) in a row")
                             .font(Typeface.serif(.body, weight: .medium))
                             .foregroundStyle(Palette.ink)
+                        if questFinishedNow {
+                            Text("Devoir du jour accompli: +\(QuestRules.rewardPoints) bons points.")
+                                .font(Typeface.hand(24, relativeTo: .title3))
+                                .foregroundStyle(Palette.pen)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
 
                     levelNote(round)
