@@ -124,14 +124,14 @@ struct SceneCardView: View {
                     .font(Typeface.serif(.callout).italic())
                     .foregroundStyle(Palette.inkMuted)
             } else {
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     ForEach(1...SceneTier.count, id: \.self) { chip($0) }
                     Spacer(minLength: 0)
-                    if best > 0 {
-                        Text("Best \(best)/20")
-                            .font(Typeface.ui(.footnote))
-                            .foregroundStyle(Palette.inkMuted)
-                    }
+                }
+                if best > 0 {
+                    Text("Best \(best)/20 at \(SceneTier.name(tier))")
+                        .font(Typeface.ui(.footnote))
+                        .foregroundStyle(Palette.inkMuted)
                 }
                 if tier == 1 {
                     VStack(alignment: .leading, spacing: 4) {
@@ -176,10 +176,12 @@ struct SceneCardView: View {
                 if passed { Image(systemName: "checkmark") }
                 if !unlocked { Image(systemName: "lock.fill") }
                 Text(SceneTier.name(t))
+                    .lineLimit(1)
             }
+            .fixedSize(horizontal: true, vertical: false)
             .font(Typeface.ui(.footnote, weight: .semibold))
             .foregroundStyle(selected ? Palette.onInk : Palette.ink)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 11)
             .padding(.vertical, 8)
             .background(selected ? Palette.ink : Color.clear, in: Capsule())
             .overlay(Capsule().strokeBorder(Palette.ink.opacity(0.35), lineWidth: 1.2))

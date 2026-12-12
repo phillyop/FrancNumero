@@ -222,7 +222,7 @@ enum Remark {
     static func forGrade(_ grade: Int) -> (french: String, english: String) {
         switch grade {
         case 20: return ("Parfait !", "Perfect.")
-        case 18...19: return ("Excellent !", "Excellent.")
+        case 18...19: return ("Excellent !", "Outstanding work.")
         case 16...17: return ("Très bien", "Very good.")
         case 14...15: return ("Bien", "Good.")
         case 12...13: return ("Assez bien", "Fairly good.")

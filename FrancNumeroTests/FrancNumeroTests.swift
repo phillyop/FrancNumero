@@ -1561,3 +1561,15 @@ final class QuestDisplayTests: XCTestCase {
         XCTAssertEqual(QuestRecord(day: "2026-12-08", kind: .weakNumbers, target: 0).fraction, 0)
     }
 }
+
+// MARK: - Teacher's remarks
+
+final class RemarkTests: XCTestCase {
+    func testTheEnglishLineNeverJustRepeatsTheFrench() {
+        let letters = { (text: String) -> String in text.lowercased().filter { $0.isLetter } }
+        for grade in 0...20 {
+            let remark = Remark.forGrade(grade)
+            XCTAssertNotEqual(letters(remark.french), letters(remark.english), "grade \(grade)")
+        }
+    }
+}

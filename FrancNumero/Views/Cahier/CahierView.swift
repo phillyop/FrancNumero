@@ -282,7 +282,7 @@ struct CahierView: View {
                 .font(Typeface.hand(30, relativeTo: .title2))
                 .foregroundStyle(Palette.pen)
                 .padding(.top, 6)
-            Text("This notebook is Phase 1: counting. The next chapters are already planned.")
+            Text("Counting, phone numbers, prices and the clock are in. Here is what comes next.")
                 .font(Typeface.ui(.footnote))
                 .foregroundStyle(Palette.inkMuted)
             ForEach(upcoming, id: \.title) { item in
@@ -302,9 +302,8 @@ struct CahierView: View {
     private var upcoming: [(title: String, detail: String)] {
         [
             ("Dates and days", "Days, months, calendar dates, birthdays."),
-            ("Telling the time", "Hours, minutes, quarter past, everyday phrases."),
-            ("Money and years", "Prices, change, euros, and years like 1789."),
-            ("Real-life scenes", "Phone numbers, addresses, shopping and train platforms.")
+            ("Years", "Famous years like 1789 and 2026, said the French way."),
+            ("The school year", "Classes from CP to Terminale, a weekly report card and a class to compete in.")
         ]
     }
 }

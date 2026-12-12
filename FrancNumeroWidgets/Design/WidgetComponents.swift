@@ -81,7 +81,50 @@ struct DogEarCount: View {
     let label: String
     var size: CGFloat = 132
 
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
     var body: some View {
+        if renderingMode == .fullColor {
+            fullColorBody
+        } else {
+            tintedBody
+        }
+    }
+
+    /// On a tinted or clear Home Screen the system recolours everything to one colour, so a filled flap
+    /// would swallow its own number. There the corner is just an outline, with the number inside it.
+    private var tintedBody: some View {
+        ZStack(alignment: .topLeading) {
+            CornerTriangle(half: .flap)
+                .fill(Color.white.opacity(0.14))
+            CornerTriangle(half: .flap)
+                .stroke(Color.white, lineWidth: 1.6)
+                .widgetAccentable(active)
+
+            Text("\(count)")
+                .font(WFont.numeral(size * 0.34))
+                .foregroundStyle(Color.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .frame(width: size * 0.46)
+                .rotationEffect(.degrees(-7))
+                .position(x: size * 0.30, y: size * 0.70)
+
+            Text(label)
+                .font(WFont.hand(size * 0.115))
+                .foregroundStyle(Color.white.opacity(0.9))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: size * 0.6)
+                .rotationEffect(.degrees(-3))
+                .position(x: size * 0.34, y: size * 0.92)
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(count == 1 ? "1 day run" : "\(count) day run")
+    }
+
+    private var fullColorBody: some View {
         ZStack(alignment: .topLeading) {
             // What shows where the corner was folded away.
             CornerTriangle(half: .cutAway)
@@ -179,22 +222,34 @@ struct WashiTape: View {
     var height: CGFloat = 22
     var fontSize: CGFloat = 11
 
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    private var tinted: Bool { renderingMode != .fullColor }
+
     var body: some View {
         Text(text)
             .font(WFont.serif(fontSize, weight: .medium).italic())
-            .foregroundStyle(WSticker.ink)
+            .foregroundStyle(tinted ? Color.white : WSticker.ink)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .frame(width: width, height: height)
-            .background(
-                ZStack {
-                    TapeShape().fill(WPalette.sky.opacity(0.9))
-                    Stripes()
-                        .stroke(Color.white.opacity(0.35), lineWidth: 2)
-                        .clipShape(TapeShape())
-                }
-                .shadow(color: Color.black.opacity(0.18), radius: 1.5, x: 0, y: 1)
-            )
+            .background(tape)
+    }
+
+    @ViewBuilder
+    private var tape: some View {
+        if tinted {
+            // Pale tape under pale text would vanish, so on a tinted Home Screen it is a faint dark strip.
+            TapeShape().fill(Color.black.opacity(0.3))
+        } else {
+            ZStack {
+                TapeShape().fill(WPalette.sky.opacity(0.9))
+                Stripes()
+                    .stroke(Color.white.opacity(0.35), lineWidth: 2)
+                    .clipShape(TapeShape())
+            }
+            .shadow(color: Color.black.opacity(0.18), radius: 1.5, x: 0, y: 1)
+        }
     }
 }
 
