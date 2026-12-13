@@ -1,5 +1,24 @@
 # Changelog
 
+## Round 6: the daily quest (le devoir du jour)
+
+One optional quest a day, on top of the daily page. It never affects your run. Finishing it pays +30 bons points, once.
+The plan for what comes next is in PLAN.md.
+
+- **Eight kinds of quest:** a page with no ratures, a page marked 16 or more, two pages, your three shakiest numbers
+  right first try, ten numbers you hear, a scene round, 15/20 in a scene round, and a scene round without a Pardon.
+- **The pick** depends only on the date and on what is open to you, and never repeats yesterday's kind. Scene quests wait
+  for the Scènes tab, and listening quests need a French voice.
+- **Today** gets a "Devoir du jour" card with the task, the progress and a start button. When it is done the card shows a
+  "Fait" stamp. The lesson and scene result screens say when a page or round finished the quest.
+- **Cahier:** a "Devoirs du jour" section with a stamp for each of the last 14 days.
+- **Saved** with your profile (last 120 days). A quest log that can't be read is dropped, so it can never cost you your progress.
+- A scene round now remembers its Pardons and peeks across all five items.
+- **Fixes:** the folded-corner widget was unreadable on a tinted or clear Home Screen (the flap swallowed its number), so
+  there it is now an outline; the speed chips on the scene cards no longer wrap ("Nor-mal"); the Cahier's "À suivre" list
+  no longer lists things that are already built; and the "Excellent !" remark no longer repeats itself in English.
+- New: `PLAN.md`, the school-year plan.
+
 ## Round 5: Scènes (real-life numbers)
 
 - **Today's page widget redesigned around the run.** The Home Screen widget (medium and small) now looks like a page

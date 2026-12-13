@@ -5,7 +5,11 @@ beside Duolingo or any course, and cover the part they rush.
 
 **Widgets:** Home Screen (small, medium, large) and Lock Screen. See **WIDGETS.md**.
 
-**Scènes:** real-life listening practice (phone numbers and prices). See "Scènes" below.
+**Scènes:** real-life listening practice (phone numbers, prices and the clock). See "Scènes" below.
+
+**Devoir du jour:** one optional quest a day, on top of the daily page. See "Le devoir du jour" below.
+
+**Where it is heading:** see **PLAN.md** (the school year: weekly report card, classes, a class to compete in).
 
 ## Open it
 
@@ -92,6 +96,22 @@ Every item is audio first. The words stay hidden until you answer.
 Where to tune it: `SceneTier.Tuning` (the three speeds, and the speed and pauses of the two Pardons), `PhoneScene.frames`, `PriceScene.frames` and `TimeScene.frames` (the sentences), `PriceScene.centsPool` (which centimes appear), `SceneTier.passMark`.
 The French spelling of any number up to 10^18 is `Scenes/LargeNumber.swift`.
 
+## Le devoir du jour
+
+An optional daily quest, shown as a card on **Today**, on top of the daily page. It never touches your run.
+Finishing it pays **+30 bons points**, once a day, and earns a stamp in the **Cahier** ("Devoirs du jour").
+
+- **Eight kinds:** a page with no ratures; a page marked 16 or more; two pages; get your three shakiest numbers right
+  first try; write ten numbers you hear; finish a scene round; reach 15/20 in a scene round; finish a scene round without
+  a Pardon.
+- **The pick** depends only on the date and on what is open to you. It never repeats yesterday's kind, and quests that
+  need the Scènes tab or a French voice only appear when those are available.
+- **Where to tune it:** `QuestRules` (the reward, the marks needed, the listening target) and `QuestPlanner` in
+  `Models/Quests.swift`. The card is `Views/Home/QuestCard.swift`.
+- **Not built yet:** the quest on the widget and in the reminder notifications.
+
+The plan for what comes after this is in **PLAN.md**.
+
 ## Project layout
 
 ```
@@ -99,7 +119,7 @@ FrancNumero/
 ├── FrancNumero.xcodeproj
 ├── FrancNumero/                  (everything in here is compiled automatically)
 │   ├── FrancNumeroApp.swift
-│   ├── Models/    FrenchNumber · Curriculum · Exercise · LessonEngine · Streak · Rewards
+│   ├── Models/    FrenchNumber · Curriculum · Exercise · LessonEngine · Streak · Rewards · Quests
 │   ├── Store/     AppData · AppStore
 │   ├── Scenes/    LargeNumber · SceneModels · SceneFactory · SceneStore
 │   ├── Services/  SpeechService · NotificationManager · SoundEffects · Haptics
@@ -115,6 +135,7 @@ FrancNumero/
 ├── Tools/make_sounds.py           regenerates the sound effects (needs numpy and scipy)
 ├── Tools/check_widget_files.py    keeps the two copies of the shared widget file identical
 ├── CHANGELOG.md                   what changed, round by round
+├── PLAN.md                        the school-year plan: where the app is heading
 ├── AUDIT.md                       what was wrong and what changed
 └── README.md
 ```
@@ -146,13 +167,13 @@ knobs are in `Tools/make_sounds.py`, and the slow-speech rate and pause are in `
 
 ## Since round 3
 
-Rounds 4 and 5 were built and run on a real iPhone (see CHANGELOG.md). The unit tests (106 at the time of writing)
-cover the lesson rules, the streak and freeze rules, the number spelling engine, saved-data safety and the
-scene rules. The scenes' voice, speeds and layouts were judged by ear and eye on the phone, which no test can do.
+Rounds 4 to 6 were built and run on a real iPhone (see CHANGELOG.md). The unit tests (143 at the time of writing)
+cover the lesson rules, the streak and freeze rules, the number spelling engine, saved-data safety, the scene rules and
+the daily quest. The scenes' voice, speeds and layouts were judged by ear and eye on the phone, which no test can do.
 
-## Roadmap (already shown on the Cahier tab)
+## Roadmap (also shown on the Cahier tab)
 
-Phase 2 dates and days · Phase 3 telling the time · Phase 4 money and years (1789, 2026) ·
-Phase 5 phone numbers, addresses and real-life scenes. Phone numbers and prices now live in the Scènes tab, and
-dates and famous years are the natural next scenes. Speaking practice (speech recognition) is a good
+Counting, the first three real-life scenes (phone numbers, prices, the clock) and the daily quest are built. Next:
+dates and days, famous years, then the school year (a weekly report card, classes from CP to Terminale, and a class to
+compete in). The details and the open decisions are in **PLAN.md**. Speaking practice (speech recognition) is a good
 candidate once the listening side is proven.
