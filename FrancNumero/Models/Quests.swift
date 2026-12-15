@@ -281,6 +281,12 @@ extension QuestKind {
 }
 
 extension QuestRecord {
+    /// The numbers a shaky-numbers quest is still waiting for. A daily page must include these.
+    var pendingNumbers: [Int] {
+        guard kind == .weakNumbers, !isDone else { return [] }
+        return numbers.filter { !hit.contains($0) }
+    }
+
     /// How far along the quest is, from 0 to 1.
     var fraction: Double {
         guard target > 0 else { return 0 }

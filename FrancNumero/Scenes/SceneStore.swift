@@ -112,6 +112,12 @@ final class SceneStore: ObservableObject {
         return opened
     }
 
+    /// Forgets best marks, opened speeds and scene settings (used by "Reset all progress").
+    func reset() {
+        data = SceneData()
+        save()
+    }
+
     func setReadAlong(_ on: Bool) {
         var next = data
         next.readAlong = on

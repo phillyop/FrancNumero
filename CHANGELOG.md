@@ -1,5 +1,12 @@
 # Changelog
 
+## Fixes after round 6
+
+- The shaky-numbers quest: the daily page now always includes the numbers still to be got right.
+- "Reset all progress" now clears scene best marks and opened speeds too.
+- The widgets now target iOS 17.0, like the app (was 17.6).
+- Docs: widget setup, README verification notes and roadmap, and the build order in PLAN.md.
+
 ## Round 6: the daily quest (le devoir du jour)
 
 One optional quest a day, on top of the daily page. It never affects your run. Finishing it pays +30 bons points, once.

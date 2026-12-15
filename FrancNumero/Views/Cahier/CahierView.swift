@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CahierView: View {
     @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var scenes: SceneStore
     @State private var showSettings = false
 
     var body: some View {
@@ -27,6 +28,7 @@ struct CahierView: View {
         .sheet(isPresented: $showSettings) {
             SettingsView()
                 .environmentObject(store)
+                .environmentObject(scenes)
         }
     }
 

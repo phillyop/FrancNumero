@@ -207,6 +207,13 @@ final class AppStore: ObservableObject {
             return LessonEngine(exercises: exercises, mode: .test)
         }
 
+        // The daily page carries today's quest numbers, so the quest can always be finished.
+        var forced = request.forced
+        if request.chapter == nil {
+            ensureTodayQuest()
+            forced += todayQuest?.pendingNumbers ?? []
+        }
+
         let pool: [Int]
         if let c = request.chapter, Curriculum.chapters.indices.contains(c) {
             pool = Curriculum.chapters[c].numbers
@@ -217,7 +224,7 @@ final class AppStore: ObservableObject {
             pool: pool,
             records: data.records,
             today: todayKey,
-            forced: request.forced,
+            forced: forced,
             audioAvailable: audio,
             needsSpellingCard: !data.hasSeenSpellingRules,
             using: &rng

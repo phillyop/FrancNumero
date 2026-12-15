@@ -29,53 +29,22 @@ If the App Group isn't set up the app carries on as normal and the widgets show 
 "Open FrancNumero" state. "Un nombre" still works, using a built-in list of the numbers French
 learners trip over most.
 
-## Set up (about 5 minutes)
+## Set up
 
-The app builds and runs exactly as before without any of this. The widget target is added in Xcode,
-because that is far safer than me editing your project file by hand.
+The widget extension (`FrancNumeroWidgetsExtension`) is already part of the project, with its source in
+`FrancNumeroWidgets/`. It runs on iOS 17 or later.
 
-**1. Add the target.** *File ▸ New ▸ Target… ▸ iOS ▸ Widget Extension.*
-Product Name: **`FrancNumeroWidgets`**. Untick *Include Live Activity*, *Include Control* and
-*Include Configuration App Intent* if they appear. When asked to activate the scheme, choose **Cancel**.
+1. In *Signing & Capabilities*, check that both the app and the extension have the App Group
+   `group.com.theophilusatuahpersonalteam.FrancNumero`.
+2. Run the **FrancNumero** scheme and open the app once, so it writes the widgets' data.
+3. Long-press the Home Screen or Lock Screen and add the FrancNumero widgets.
 
-**2. Swap in my files.** In the new `FrancNumeroWidgets` group, delete the Swift files Xcode generated
-(*Move to Trash*). Keep `Info.plist` and `Assets.xcassets`. Then, in Finder, copy these from
-`WidgetFiles/` into the project's `FrancNumeroWidgets/` folder:
-- every `.swift` file,
-- the `Design` and `Shared` folders,
-- and replace `Assets.xcassets` with mine (it holds the notebook colours).
-
-Xcode picks the files up on its own.
-
-**3. Fix three build settings on the widget target** (select the target ▸ *Build Settings*, and search
-for each). Xcode gives new targets the strict defaults I removed from your app in round 1, and the
-widget code needs the same:
-- **iOS Deployment Target** → `17.0` (Xcode sets the newest by default)
-- **Default Actor Isolation** → `nonisolated`
-- **Approachable Concurrency** → `No`
-- (and confirm **Swift Language Version** is `Swift 5`)
-
-**4. Add the App Group to both targets.** For **FrancNumero** *and* **FrancNumeroWidgets**:
-*Signing & Capabilities ▸ + Capability ▸ App Groups ▸ +*, and enter exactly
-
-```
-group.com.theophilusatuahpersonalteam.FrancNumero
-```
-
-Tick it on both targets. (If you change this name, change it in `WidgetSnapshot.appGroupID` in both
-copies of that file.) If Xcode says your account can't add App Groups, see *If something's off*.
-
-**5. Run.** Run the **FrancNumero** scheme, open the app once so it writes your data, then add the
-widgets: long-press the Home Screen ▸ **+** ▸ FrancNumero. For the Lock Screen, long-press it ▸
-Customize ▸ Lock Screen ▸ add widgets.
-
-**To debug a widget**, pick the **FrancNumeroWidgets** scheme and press Run. Xcode asks which widget.
-Every widget file ends with `#Preview` blocks, so you can also tune the designs live in the Xcode canvas.
+To debug a widget, run the extension's scheme. The widget files end with `#Preview` blocks.
 
 ## If something's off
 
 - **Widgets say "Open FrancNumero".** The App Group isn't reaching both targets, or the names differ.
-  Check *Signing & Capabilities* on both, then open the app once.
+  Check *Signing & Capabilities* on both targets, then open the app once.
 - **Xcode refuses the App Group.** Some accounts can't use App Groups, and I couldn't confirm
   whether a free "Personal Team" can. Apple's capability table suggests it can, but a couple of
   third-party pages say it can't. Xcode tells you the moment you add it. If it can't, the app is
@@ -85,7 +54,7 @@ Every widget file ends with `#Preview` blocks, so you can also tune the designs 
   also refreshes it. Removing and re-adding the widget forces one.
 - **Tapping a widget only opens the app.** The tap target needs the `francnumero://` link scheme. It's
   registered in `Config/AppInfo.plist`, which the app target already points at.
-- **Build error on the widget target** mentioning actor isolation or `MainActor`: step 3.
+- **Build error on the widget target** mentioning actor isolation or `MainActor`: set *Default Actor Isolation* to `nonisolated`.
 
 ## Changing things
 
@@ -95,7 +64,7 @@ Every widget file ends with `#Preview` blocks, so you can also tune the designs 
 | How often "Un nombre" changes | `FocusNumber` rotation: the `hour / 3` and `* 8` in `WidgetSnapshot.focusNumber`, and the `3 * step` in `NumberProvider` |
 | When the evening nudge starts | `TodayState.atRisk` (18:00) and `urgent` (21:00), plus the hours in `TodayProvider.getTimeline` |
 | Which numbers get taught | `WidgetSync.focusList` |
-| Colours | `WidgetFiles/Assets.xcassets` (a copy of the app's) |
+| Colours | `FrancNumeroWidgets/Assets.xcassets` (a copy of the app's) |
 
 If you edit `WidgetSnapshot.swift`, copy it over its twin. `python3 Tools/check_widget_files.py`
 tells you whether they match, and `--fix` copies the app's version across.

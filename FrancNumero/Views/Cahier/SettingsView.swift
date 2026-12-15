@@ -3,6 +3,7 @@ import UserNotifications
 
 struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var scenes: SceneStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
@@ -35,11 +36,12 @@ struct SettingsView: View {
             .confirmationDialog("Reset all progress?", isPresented: $showReset, titleVisibility: .visible) {
                 Button("Reset everything", role: .destructive) {
                     store.resetEverything()
+                    scenes.reset()
                     dismiss()
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This erases your points, streak, marks, stickers and what the app knows about each number. It can’t be undone.")
+                Text("This erases your points, streak, marks, stickers, scene bests and what the app knows about each number. It can’t be undone.")
             }
         }
         .tint(Palette.ink)

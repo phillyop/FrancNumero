@@ -1573,3 +1573,48 @@ final class RemarkTests: XCTestCase {
         }
     }
 }
+
+final class QuestPageTests: XCTestCase {
+    func testPendingNumbersShrinkAsTheyAreHit() {
+        var quest = QuestRecord(day: "2026-12-15", kind: .weakNumbers, target: 3, numbers: [3, 5, 7])
+        quest.hit = [5]
+        XCTAssertEqual(quest.pendingNumbers, [3, 7])
+        quest.progress = 3
+        XCTAssertEqual(quest.pendingNumbers, [])
+        let other = QuestRecord(day: "2026-12-15", kind: .twoPages, target: 2)
+        XCTAssertEqual(other.pendingNumbers, [])
+    }
+
+    func testForcedQuestNumbersMakeThePageEvenWhenNotDue() {
+        var records = Array(repeating: MasteryRecord(), count: 101)
+        for n in 0...19 {
+            records[n].seen = 1
+            records[n].box = 1
+            records[n].due = "2026-12-15"
+        }
+        // Not due, and stronger than everything else, so the page would not normally need them.
+        for n in [3, 5, 7] {
+            records[n].box = 2
+            records[n].due = "2026-12-20"
+        }
+        var rng = SystemRandomNumberGenerator()
+        let page = SessionBuilder.build(pool: Array(0...19), records: records, today: "2026-12-15",
+                                        forced: [3, 5, 7], audioAvailable: true, using: &rng)
+        let tested = Set(page.filter { !$0.kind.isCard }.map { $0.number })
+        XCTAssertTrue(tested.isSuperset(of: [3, 5, 7]))
+    }
+}
+
+final class SceneResetTests: XCTestCase {
+    @MainActor
+    func testResetClearsSceneProgressForGood() {
+        let name = "FrancNumeroTests.reset.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        let store = SceneStore(defaults: defaults)
+        store.record(kind: .phone, tier: 1, grade: 18, day: "2026-12-15")
+        store.reset()
+        XCTAssertEqual(store.unlockedTier(for: .phone), 1)
+        XCTAssertEqual(SceneStore(defaults: defaults).progress(for: .phone).best, [0, 0, 0])
+    }
+}
