@@ -79,6 +79,11 @@
 			path = FrancNumeroTests;
 			sourceTree = "<group>";
 		};
+		000000000000000000000011 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -107,6 +112,7 @@
 			children = (
 				FA595545309422E00019DFFF /* FrancNumeroWidgetsExtension.entitlements */,
 				000000000000000000000010 /* FrancNumero */,
+				000000000000000000000011 /* Shared */,
 				FA59552130941FFE0019DFFF /* FrancNumeroWidgets */,
 				FAD1D27330BB85EE0038C9FA /* FrancNumeroTests */,
 				FA59551C30941FFE0019DFFF /* Frameworks */,
@@ -152,6 +158,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				000000000000000000000010 /* FrancNumero */,
+				000000000000000000000011 /* Shared */,
 			);
 			name = FrancNumero;
 			productName = FrancNumero;
@@ -170,6 +177,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				FA59552130941FFE0019DFFF /* FrancNumeroWidgets */,
+				000000000000000000000011 /* Shared */,
 			);
 			name = FrancNumeroWidgetsExtension;
 			productName = FrancNumeroWidgetsExtension;

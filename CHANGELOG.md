@@ -1,5 +1,10 @@
 # Changelog
 
+## Round 7: the quest on the widget and in reminders
+
+- The medium and rectangular widgets and the daily reminder now show the day's quest, up to two weeks ahead.
+- `WidgetSnapshot.swift` is now a single file in `Shared/`; the duplicate and its check script are gone.
+
 ## Fixes after round 6
 
 - The shaky-numbers quest: the daily page now always includes the numbers still to be got right.

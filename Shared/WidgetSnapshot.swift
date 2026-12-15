@@ -1,10 +1,6 @@
 import Foundation
 
-// KEEP IDENTICAL.
-// This file exists twice: FrancNumero/Widgets/WidgetSnapshot.swift (the app) and
-// WidgetFiles/Shared/WidgetSnapshot.swift (the widget extension). It uses Foundation only,
-// so both targets can compile it. If you change one, copy it over the other
-// (Tools/check_widget_files.py compares them).
+// Compiled into both the app and the widget extension, so it uses Foundation only.
 
 // MARK: - What the app publishes
 
@@ -67,6 +63,17 @@ struct WidgetSnapshot: Codable, Equatable {
     var dueCount = 0
     var newCount = 0
     var focus: [FocusNumber] = []
+
+    /// The daily quest for today and the days ahead. Optional so older snapshots still load.
+    var quests: [DayQuest]?
+
+    struct DayQuest: Codable, Equatable {
+        var day: String
+        var text: String
+        var done: Bool
+    }
+
+    func quest(on day: String) -> DayQuest? { quests?.first { $0.day == day } }
 }
 
 // MARK: - Days

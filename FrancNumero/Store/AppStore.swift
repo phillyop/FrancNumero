@@ -407,13 +407,24 @@ final class AppStore: ObservableObject {
         guard QuestLog.quest(on: today, in: data.quests) == nil else { return }
         let updated = QuestLog.ensuring(
             data.quests, day: today, yesterday: DayKey.adding(-1, to: today),
-            context: QuestContext(
-                scenesOpen: (unlockedNumbers.last ?? 0) >= SceneKind.phone.minimumUnlocked,
-                voiceAvailable: SpeechService.shared.isAvailable,
-                shakiest: QuestPlanner.shakiest(records: data.records, unlocked: unlockedNumbers)
-            )
+            context: questContext
         )
         mutate { $0.quests = updated }
+        WidgetSync.reload()
+    }
+
+    private var questContext: QuestContext {
+        QuestContext(
+            scenesOpen: (unlockedNumbers.last ?? 0) >= SceneKind.phone.minimumUnlocked,
+            voiceAvailable: SpeechService.shared.isAvailable,
+            shakiest: QuestPlanner.shakiest(records: data.records, unlocked: unlockedNumbers)
+        )
+    }
+
+    /// Today's quest and the next two weeks', without saving anything.
+    var upcomingQuests: [QuestRecord] {
+        guard data.hasOnboarded else { return [] }
+        return QuestLog.upcoming(data.quests, from: todayKey, days: 14, context: questContext)
     }
 
     /// Moves today's quest forward. Returns the bonus points paid if this event finished it, otherwise 0.
@@ -542,12 +553,16 @@ final class AppStore: ObservableObject {
     }
 
     func syncNotifications() async {
+        if data.reminder.enabled && data.hasOnboarded { ensureTodayQuest() }
+        let quests = Dictionary(upcomingQuests.filter { !$0.isDone }.map { ($0.day, $0.shortTask) },
+                                uniquingKeysWith: { first, _ in first })
         await NotificationManager.refresh(
             enabled: data.reminder.enabled,
             hour: data.reminder.hour,
             minute: data.reminder.minute,
             streak: streak,
-            doneToday: completedToday
+            doneToday: completedToday,
+            quests: quests
         )
     }
 

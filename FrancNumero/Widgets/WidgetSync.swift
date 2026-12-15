@@ -51,6 +51,9 @@ enum WidgetSync {
         s.dueCount = store.dueCount
         s.newCount = store.newCount
         s.focus = focusList(store)
+        s.quests = store.upcomingQuests.map {
+            WidgetSnapshot.DayQuest(day: $0.day, text: $0.shortTask, done: $0.isDone)
+        }
         return s
     }
 

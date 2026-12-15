@@ -15,6 +15,8 @@ Today tab once it's done), Le Tableau opens the Tableau tab.
 An extra-large size isn't included because it only exists on iPad, and the app is iPhone-only.
 Small widgets also show up in **StandBy** automatically.
 
+The medium widget and the rectangular Lock Screen widget also show the daily quest.
+
 ## How it works
 
 The widgets live in a separate process, so the app hands them data through an **App Group**: a folder
@@ -60,14 +62,13 @@ To debug a widget, run the extension's scheme. The widget files end with `#Previ
 
 | To change | Where |
 |-----------|-------|
-| Group name | `WidgetSnapshot.appGroupID` (both copies) |
+| Group name | `WidgetSnapshot.appGroupID` |
 | How often "Un nombre" changes | `FocusNumber` rotation: the `hour / 3` and `* 8` in `WidgetSnapshot.focusNumber`, and the `3 * step` in `NumberProvider` |
 | When the evening nudge starts | `TodayState.atRisk` (18:00) and `urgent` (21:00), plus the hours in `TodayProvider.getTimeline` |
 | Which numbers get taught | `WidgetSync.focusList` |
 | Colours | `FrancNumeroWidgets/Assets.xcassets` (a copy of the app's) |
 
-If you edit `WidgetSnapshot.swift`, copy it over its twin. `python3 Tools/check_widget_files.py`
-tells you whether they match, and `--fix` copies the app's version across.
+`Shared/WidgetSnapshot.swift` is the one file compiled into both the app and the extension.
 
 ## Not included
 

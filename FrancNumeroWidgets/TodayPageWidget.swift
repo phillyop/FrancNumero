@@ -54,6 +54,13 @@ struct TodayState {
     let dueCount: Int
     /// Streak freezes left this month.
     let excuses: Int
+    let quest: WidgetSnapshot.DayQuest?
+
+    /// The medium widget's small print: the devoir, unless a warning about the run matters more.
+    var footnote: String {
+        guard let quest, hasData, status != .protected, !atRisk else { return detail }
+        return quest.done ? "Devoir du jour : fait ✓" : "Devoir : \(quest.text)"
+    }
 
     init(entry: TodayEntry) {
         let s = entry.snapshot
@@ -61,6 +68,7 @@ struct TodayState {
         let key = WidgetSnapshot.dayKey(entry.date, calendar: calendar)
 
         date = entry.date
+        quest = s.quest(on: key)
         run = s.runLength(on: key)
         status = s.runState(on: key)
         done = s.pageDone(on: key)
@@ -250,7 +258,7 @@ struct TodayMediumView: View {
                             FreezeCount(count: state.excuses)
                         }
                     }
-                    Text(state.detail)
+                    Text(state.footnote)
                         .font(WFont.ui(10.5))
                         .foregroundStyle(WPalette.inkMuted)
                         .lineLimit(2)
@@ -307,7 +315,10 @@ struct TodayRectangularView: View {
 
     private var line: String {
         if !state.hasData { return "Open the app to begin" }
-        if state.done { return "Page done" }
+        if state.done {
+            if let quest = state.quest, !quest.done { return "Devoir : \(quest.text)" }
+            return "Page done"
+        }
         if state.urgent { return "Ends tonight. Write today’s page" }
         if state.atRisk { return "Today’s page keeps it going" }
         return "Today’s page is waiting"

@@ -46,7 +46,7 @@ How it behaves:
 - **Where it shows.** A card on Today (with progress and a start button), a line on the result screen when a page or
   round finishes it, and a "Devoirs du jour" section in the Cahier with a stamp for each of the last 14 days.
 - **Saved** with your profile, last 120 days kept. A quest log that can't be read is dropped without touching the rest.
-- **Not done yet:** the quest on the widget, and in the reminder notifications.
+- **Also shown** on the medium and rectangular widgets and in the daily reminder.
 
 Code: `Models/Quests.swift` (the rules, the daily pick, the log), the hooks in `Store/AppStore.swift`, and
 `Views/Home/QuestCard.swift`. The numbers to tune (reward, marks needed, the listening target) are in `QuestRules`.
@@ -99,7 +99,7 @@ Learners ranked by weekly grade, in a class of about 20 at a similar level.
 ## Build order
 
 1. Daily quest. **Done**: the rules, wiring into the app, the card on Today and the stamps in the Cahier.
-2. Quest text on the widget and in reminders (small).
+2. Quest text on the widget and in reminders. **Done.**
 3. Backup or export of progress.
 4. The weekly bulletin.
 5. The Date scene (the brevet needs it).

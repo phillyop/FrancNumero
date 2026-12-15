@@ -39,7 +39,8 @@ enum NotificationManager {
         }
     }
 
-    static func refresh(enabled: Bool, hour: Int, minute: Int, streak: Int, doneToday: Bool) async {
+    static func refresh(enabled: Bool, hour: Int, minute: Int, streak: Int, doneToday: Bool,
+                        quests: [String: String] = [:]) async {
         let center = UNUserNotificationCenter.current()
 
         let pending = await center.pendingNotificationRequests()
@@ -66,6 +67,7 @@ enum NotificationManager {
             let content = UNMutableNotificationContent()
             content.title = message.0
             content.body = message.1
+            if let quest = quests[DayKey.key(for: day)] { content.body += "\nDevoir : \(quest)." }
             content.sound = .default
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
             let request = UNNotificationRequest(identifier: prefix + "daily.\(offset)", content: content, trigger: trigger)

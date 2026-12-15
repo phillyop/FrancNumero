@@ -252,6 +252,21 @@ enum QuestLog {
         return next
     }
 
+    /// The quests from `day` onwards, for the widget and reminders. Later days are what `ensuring`
+    /// will pick if the app isn't opened before then; opening it rebuilds this list.
+    static func upcoming(_ log: [QuestRecord], from day: String, days: Int,
+                         context: QuestContext) -> [QuestRecord] {
+        let first = quest(on: day, in: log) ?? QuestPlanner.makeQuest(
+            day: day, context: context, avoiding: quest(on: DayKey.adding(-1, to: day), in: log)?.kind)
+        var list = [first]
+        for offset in 1..<max(1, days) {
+            // Only the next day has a logged "yesterday" to avoid.
+            list.append(QuestPlanner.makeQuest(day: DayKey.adding(offset, to: day), context: context,
+                                               avoiding: offset == 1 ? first.kind : nil))
+        }
+        return list
+    }
+
     /// Moves the quest for `day` forward. The reward is paid the first time the quest is finished.
     static func applying(_ event: QuestEvent, to log: [QuestRecord], day: String) -> (log: [QuestRecord], paid: Int) {
         guard let index = log.lastIndex(where: { $0.day == day }) else { return (log, 0) }
@@ -281,6 +296,21 @@ extension QuestKind {
 }
 
 extension QuestRecord {
+    /// The task in a few words, for the widget and reminders.
+    var shortTask: String {
+        let count = progress > 0 && target > 1 ? " (\(progress)/\(target))" : ""
+        switch kind {
+        case .cleanPage: return "a page with no ratures"
+        case .highMark: return "score \(QuestRules.pageMarkNeeded)+ on a page"
+        case .twoPages: return "two pages today" + count
+        case .weakNumbers: return "first try: " + numbers.filter { !hit.contains($0) }.map(String.init).joined(separator: ", ")
+        case .listening: return "write \(target) numbers you hear" + count
+        case .sceneRound: return "finish a scene round"
+        case .sceneHighMark: return "\(QuestRules.sceneMarkNeeded)+ in a scene round"
+        case .sceneNoPardon: return "a scene round, no Pardon"
+        }
+    }
+
     /// The numbers a shaky-numbers quest is still waiting for. A daily page must include these.
     var pendingNumbers: [Int] {
         guard kind == .weakNumbers, !isDone else { return [] }

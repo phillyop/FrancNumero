@@ -99,7 +99,7 @@ Finishing it pays **+30 bons points**, once a day, and earns a stamp in the **Ca
   need the Scènes tab or a French voice only appear when those are available.
 - **Where to tune it:** `QuestRules` (the reward, the marks needed, the listening target) and `QuestPlanner` in
   `Models/Quests.swift`. The card is `Views/Home/QuestCard.swift`.
-- **Not built yet:** the quest on the widget and in the reminder notifications.
+- The quest also shows on the medium and rectangular widgets and in the daily reminder.
 
 The plan for what comes after this is in **PLAN.md**.
 
@@ -114,17 +114,17 @@ FrancNumero/
 │   ├── Store/     AppData · AppStore
 │   ├── Scenes/    LargeNumber · SceneModels · SceneFactory · SceneStore
 │   ├── Services/  SpeechService · NotificationManager · SoundEffects · Haptics
-│   ├── Widgets/   WidgetSnapshot (shared with the extension) · WidgetSync
+│   ├── Widgets/   WidgetSync
 │   ├── Design/    Theme · PaperBackground · Components
 │   ├── Views/     Home · Lesson · Tableau · Cahier · Onboarding · Scenes
 │   ├── Sounds/                    (four synthesised effects)
 │   └── Assets.xcassets            (adaptive colours, app icon)
-├── FrancNumeroWidgets/            the widget extension (its own target; Shared/ holds the one file it shares with the app)
+├── FrancNumeroWidgets/            the widget extension (its own target)
+├── Shared/                        the one file both the app and the widgets compile
 ├── Config/AppInfo.plist           registers the francnumero:// link scheme widgets use
 ├── WIDGETS.md                     what the widgets do and how to add them (about 5 minutes)
 ├── FrancNumeroTests/              unit tests (a Unit Testing Bundle target; Cmd+U)
 ├── Tools/make_sounds.py           regenerates the sound effects (needs numpy and scipy)
-├── Tools/check_widget_files.py    keeps the two copies of the shared widget file identical
 ├── CHANGELOG.md                   what changed, round by round
 ├── PLAN.md                        the school-year plan: where the app is heading
 ├── AUDIT.md                       what was wrong and what changed
@@ -142,6 +142,6 @@ safety, the scene rules and the daily quest. Sound, vibration and layout need a 
 
 ## Roadmap
 
-Next: the daily quest on the widget and in reminders, backup or export, the weekly report card, the
+Next: backup or export, the weekly report card, the
 Date scene, then classes with exams (the Collège exam needs dates) and a virtual class. Famous years and
 speaking practice are later candidates. Details and open decisions are in **PLAN.md**.

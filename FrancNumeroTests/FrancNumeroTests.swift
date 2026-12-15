@@ -1618,3 +1618,30 @@ final class SceneResetTests: XCTestCase {
         XCTAssertEqual(SceneStore(defaults: defaults).progress(for: .phone).best, [0, 0, 0])
     }
 }
+
+final class UpcomingQuestTests: XCTestCase {
+    private let context = QuestContext(scenesOpen: true, voiceAvailable: true, shakiest: [3, 5, 7])
+
+    func testUpcomingMatchesWhatTheAppWouldPickLater() {
+        let today = "2026-12-15"
+        let log = QuestLog.ensuring([], day: today, yesterday: "2026-12-14", context: context)
+        let list = QuestLog.upcoming(log, from: today, days: 14, context: context)
+        XCTAssertEqual(list.count, 14)
+        XCTAssertEqual(list[0], log[0])
+        // Opening the app for the first time on a later day must give the same quest.
+        for quest in list.dropFirst() {
+            let later = QuestLog.ensuring(log, day: quest.day,
+                                          yesterday: DayKey.adding(-1, to: quest.day), context: context)
+            XCTAssertEqual(later.last, quest)
+        }
+    }
+
+    func testSnapshotQuestsAreOptionalAndFoundByDay() throws {
+        var snapshot = WidgetSnapshot()
+        let old = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+        XCTAssertNil(old.quests)
+        snapshot.quests = [WidgetSnapshot.DayQuest(day: "2026-12-15", text: "two pages today", done: false)]
+        XCTAssertEqual(snapshot.quest(on: "2026-12-15")?.text, "two pages today")
+        XCTAssertNil(snapshot.quest(on: "2026-12-16"))
+    }
+}
