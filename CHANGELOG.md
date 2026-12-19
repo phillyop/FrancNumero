@@ -1,5 +1,10 @@
 # Changelog
 
+## Round 11: bulletins in the Cahier
+
+- The Cahier lists the last six weekly bulletins: grade, teacher's remark and a line for days, quests and test.
+- Today's “This week” row now runs Monday to Sunday, to match the bulletin.
+
 ## Round 10: the Friday test
 
 - Friday to Sunday, Today shows “Le contrôle”: ten questions, one try each, on numbers you met this week (topped up from ones you know). It's 40% of the bulletin, gives no points and never touches your run.

@@ -287,7 +287,7 @@ struct HomeView: View {
                 .font(Typeface.serif(.title3, weight: .semibold))
                 .foregroundStyle(Palette.ink)
             HStack(spacing: 0) {
-                ForEach(store.lastDays(7)) { day in
+                ForEach(store.thisWeek()) { day in
                     VStack(spacing: 8) {
                         ZStack {
                             Circle()
@@ -327,8 +327,9 @@ struct HomeView: View {
     private func accessibilityLabel(for day: DayCell) -> String {
         let name = day.date?.formatted(.dateTime.weekday(.wide)) ?? ""
         if day.done { return "\(name), page written" }
-        if day.excused { return "\(name), covered by a mot d’excuse" }
-        return day.isToday ? "\(name), today, not written yet" : "\(name), missed"
+        if day.excused { return "\(name), covered by a streak freeze" }
+        if day.isToday { return "\(name), today, not written yet" }
+        return day.id > store.todayKey ? "\(name), still to come" : "\(name), missed"
     }
 
     // MARK: Focus

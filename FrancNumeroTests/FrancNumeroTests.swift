@@ -1824,3 +1824,14 @@ final class WeeklyTestTests: XCTestCase {
         XCTAssertEqual(Set(exercises.map { $0.number }), Set(numbers))
     }
 }
+
+final class BulletinDisplayTests: XCTestCase {
+    func testTheSummaryLineReadsNaturally() {
+        let full = Bulletin(week: "2026-12-14", pages: 5, days: 7, quests: 4, test: 9, grade: 16)
+        XCTAssertEqual(full.summaryLine, "5 of 7 days, 4 quests, test 9/10")
+        let thin = Bulletin(week: "2026-12-14", pages: 1, days: 1, quests: 1, test: nil, grade: 12)
+        XCTAssertEqual(thin.summaryLine, "1 of 1 day, 1 quest, test missed")
+        let frozen = Bulletin(week: "2026-12-14", pages: 0, days: 0, quests: 0, test: 5, grade: 16)
+        XCTAssertEqual(frozen.summaryLine, "freeze days only, 0 quests, test 5/10")
+    }
+}

@@ -225,6 +225,19 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// This week, Monday to Sunday, like the bulletin. Days still to come show as empty.
+    func thisWeek() -> [DayCell] {
+        BulletinRules.days(of: BulletinRules.weekStart(of: todayKey)).map { key in
+            DayCell(
+                id: key,
+                date: DayKey.date(from: key),
+                done: data.completedDays.contains(key),
+                excused: data.excusedDays.contains(key),
+                isToday: key == todayKey
+            )
+        }
+    }
+
     // MARK: Building lessons
 
     func makeLesson(for request: LessonRequest) -> LessonEngine {

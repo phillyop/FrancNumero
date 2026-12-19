@@ -17,6 +17,14 @@ struct Bulletin: Codable, Equatable, Identifiable {
 
     var id: String { week }
 
+    /// e.g. "5 of 7 days, 4 quests, test 9/10".
+    var summaryLine: String {
+        let daysPart = days == 0 ? "freeze days only" : "\(pages) of \(days) \(days == 1 ? "day" : "days")"
+        let questPart = "\(quests) \(quests == 1 ? "quest" : "quests")"
+        let testPart = test.map { "test \($0)/\(BulletinRules.testQuestions)" } ?? "test missed"
+        return [daysPart, questPart, testPart].joined(separator: ", ")
+    }
+
     var remark: (french: String, english: String) { BulletinRules.remark(grade: grade, testSkipped: test == nil) }
 }
 

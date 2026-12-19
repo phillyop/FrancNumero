@@ -14,6 +14,7 @@ struct CahierView: View {
                     levelBlock
                     streakBlock
                     homeworkBlock
+                    bulletinBlock
                     marksBlock
                     gommettesBlock
                     nextBlock
@@ -189,6 +190,59 @@ struct CahierView: View {
     }
 
     // MARK: Marks
+
+    private var bulletinBlock: some View {
+        let recent = Array(store.data.bulletins.suffix(6).reversed())
+        return VStack(alignment: .leading, spacing: 0) {
+            Hairline()
+            Text("Bulletins")
+                .font(Typeface.serif(.title2, weight: .semibold))
+                .foregroundStyle(Palette.ink)
+                .padding(.vertical, 12)
+            if recent.isEmpty {
+                Text("Your first bulletin arrives on the Monday after your first week.")
+                    .font(Typeface.ui(.footnote))
+                    .foregroundStyle(Palette.inkMuted)
+            } else {
+                ForEach(recent) { bulletin in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(weekLabel(bulletin.week))
+                                .font(Typeface.ui(.subheadline))
+                                .foregroundStyle(Palette.inkMuted)
+                            Spacer()
+                            Text("\(bulletin.grade)/20")
+                                .font(Typeface.numeral(26, relativeTo: .title2))
+                                .foregroundStyle(Palette.pen)
+                        }
+                        Text(bulletin.remark.french)
+                            .font(Typeface.hand(22, relativeTo: .title3))
+                            .foregroundStyle(Palette.pen)
+                        Text(bulletin.remark.english)
+                            .font(Typeface.ui(.footnote))
+                            .foregroundStyle(Palette.inkMuted)
+                        Text(bulletin.summaryLine)
+                            .font(Typeface.ui(.footnote))
+                            .foregroundStyle(Palette.inkMuted)
+                    }
+                    .padding(.vertical, 10)
+                    .accessibilityElement(children: .combine)
+                    Hairline()
+                }
+                Text("Days written 30%, daily quests 30%, Friday test 40%. Freeze days don’t count against you.")
+                    .font(Typeface.ui(.footnote))
+                    .foregroundStyle(Palette.inkMuted)
+                    .padding(.top, 10)
+            }
+        }
+    }
+
+    private func weekLabel(_ week: String) -> String {
+        guard let start = DayKey.date(from: week),
+              let end = DayKey.date(from: DayKey.adding(6, to: week)) else { return week }
+        let style = Date.FormatStyle.dateTime.day().month(.abbreviated)
+        return "\(start.formatted(style)) to \(end.formatted(style))"
+    }
 
     private var marksBlock: some View {
         let recent = Array(store.data.sessions.suffix(6).reversed())
