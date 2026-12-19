@@ -142,6 +142,6 @@ safety, the scene rules and the daily quest. Sound, vibration and layout need a 
 
 ## Roadmap
 
-Next: backup or export, the weekly report card, the
+Next: the weekly report card, the
 Date scene, then classes with exams (the Collège exam needs dates) and a virtual class. Famous years and
 speaking practice are later candidates. Details and open decisions are in **PLAN.md**.

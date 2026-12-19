@@ -1,5 +1,10 @@
 # Changelog
 
+## Round 8: backup
+
+- Settings: "Back up my progress" shares one JSON file (Files, AirDrop, Mail); "Restore from a backup" reads it back after a check and a confirmation.
+- A file that isn't a backup, or comes from a newer app, changes nothing. Restoring keeps the replaced progress aside on the phone.
+
 ## Round 7: the quest on the widget and in reminders
 
 - The medium and rectangular widgets and the daily reminder now show the day's quest, up to two weeks ahead.

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import UserNotifications
 
 struct SettingsView: View {
@@ -11,6 +12,9 @@ struct SettingsView: View {
     @State private var reminderTime = Date()
     @State private var notificationsDenied = false
     @State private var showReset = false
+    @State private var showImporter = false
+    @State private var pendingBackup: Backup?
+    @State private var restoreProblem: String?
 
     var body: some View {
         NavigationStack {
@@ -20,6 +24,7 @@ struct SettingsView: View {
                 learningSection
                 rulesSection
                 glossarySection
+                backupSection
                 resetSection
             }
             .scrollContentBackground(.hidden)
@@ -147,6 +152,65 @@ struct SettingsView: View {
         }
     }
 
+    private var backupSection: some View {
+        Section {
+            ShareLink(item: BackupFile(name: Backup.fileName(day: store.todayKey),
+                                       data: store.backupData(scenes: scenes.data) ?? Data()),
+                      preview: SharePreview("FrancNumero backup")) {
+                Label("Back up my progress", systemImage: "square.and.arrow.up")
+            }
+            Button {
+                showImporter = true
+            } label: {
+                Label("Restore from a backup", systemImage: "square.and.arrow.down")
+            }
+        } header: {
+            Text("Backup")
+        } footer: {
+            Text("Your progress lives only on this iPhone. Deleting the app deletes it, so save a backup to Files or send it to yourself now and then.")
+        }
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
+            readBackup(result)
+        }
+        .confirmationDialog("Restore this backup?", isPresented: Binding(
+            get: { pendingBackup != nil },
+            set: { if !$0 { pendingBackup = nil } }
+        ), titleVisibility: .visible) {
+            Button("Replace my progress", role: .destructive) {
+                if let backup = pendingBackup {
+                    store.restore(backup)
+                    scenes.replace(with: backup.scenes)
+                }
+                pendingBackup = nil
+                dismiss()
+            }
+            Button("Cancel", role: .cancel) { pendingBackup = nil }
+        } message: {
+            Text("\(pendingBackup?.summary ?? ""). This replaces what is on this iPhone now. A copy of your current progress is kept aside on the phone.")
+        }
+        .alert("Couldn’t restore", isPresented: Binding(
+            get: { restoreProblem != nil },
+            set: { if !$0 { restoreProblem = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(restoreProblem ?? "")
+        }
+    }
+
+    private func readBackup(_ result: Result<URL, Error>) {
+        guard case .success(let url) = result else { return }
+        let opened = url.startAccessingSecurityScopedResource()
+        defer { if opened { url.stopAccessingSecurityScopedResource() } }
+        do {
+            pendingBackup = try Backup.decode(try Data(contentsOf: url))
+        } catch Backup.Failure.madeByNewerApp {
+            restoreProblem = "This backup was made by a newer version of FrancNumero. Update the app and try again. Nothing was changed."
+        } catch {
+            restoreProblem = "That file isn’t a FrancNumero backup, or it can’t be read. Nothing was changed."
+        }
+    }
+
     private var resetSection: some View {
         Section {
             Button("Reset all progress", role: .destructive) {
@@ -200,6 +264,20 @@ struct SettingsView: View {
         if parts.hour == stored.hour && parts.minute == stored.minute { return }
         Task { @MainActor in
             _ = await store.setReminder(enabled: true, hour: parts.hour ?? 19, minute: parts.minute ?? 0)
+        }
+    }
+}
+
+/// The backup as something the share sheet can send.
+struct BackupFile: Transferable {
+    let name: String
+    let data: Data
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .json) { file in
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(file.name)
+            try file.data.write(to: url, options: .atomic)
+            return SentTransferredFile(url)
         }
     }
 }

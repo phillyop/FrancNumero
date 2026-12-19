@@ -66,6 +66,8 @@ final class AppStore: ObservableObject {
     static let storageKey = "francnumero.appdata.v1"
     /// Saved data that could not be read is parked here instead of being overwritten.
     static let unreadableKey = "francnumero.appdata.unreadable"
+    /// The profile that was replaced by the last restore from a backup.
+    static let beforeRestoreKey = "francnumero.appdata.beforerestore"
 
     init() {
         data = Self.load()
@@ -528,6 +530,30 @@ final class AppStore: ObservableObject {
 
     func playHaptic(_ pattern: HapticPattern) {
         if data.haptics { HapticsService.shared.play(pattern) }
+    }
+
+    /// The whole profile as a backup file's bytes.
+    func backupData(scenes: SceneData) -> Data? {
+        try? Backup.encode(profile: data, scenes: scenes)
+    }
+
+    /// Replaces the profile with a backup's. The current one is kept aside first.
+    func restore(_ backup: Backup) {
+        if let raw = try? JSONEncoder().encode(data) {
+            UserDefaults.standard.set(raw, forKey: Self.beforeRestoreKey)
+        }
+        mutate { $0 = backup.profile }
+        todayKey = DayKey.key(for: Date())
+        refreshWidgets()
+        Task {
+            // A new phone hasn't allowed notifications yet, so ask again if reminders were on.
+            let reminder = data.reminder
+            if reminder.enabled {
+                _ = await setReminder(enabled: true, hour: reminder.hour, minute: reminder.minute)
+            } else {
+                await syncNotifications()
+            }
+        }
     }
 
     func resetEverything() {

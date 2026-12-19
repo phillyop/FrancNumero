@@ -100,7 +100,7 @@ Learners ranked by weekly grade, in a class of about 20 at a similar level.
 
 1. Daily quest. **Done**: the rules, wiring into the app, the card on Today and the stamps in the Cahier.
 2. Quest text on the widget and in reminders. **Done.**
-3. Backup or export of progress.
+3. Backup or export of progress. **Done** (manual file; iCloud sync needs the paid account).
 4. The weekly bulletin.
 5. The Date scene (the brevet needs it).
 6. Real classes with exams, starting with Collège.

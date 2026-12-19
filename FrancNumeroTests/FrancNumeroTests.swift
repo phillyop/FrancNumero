@@ -1645,3 +1645,55 @@ final class UpcomingQuestTests: XCTestCase {
         XCTAssertNil(snapshot.quest(on: "2026-12-16"))
     }
 }
+
+final class BackupTests: XCTestCase {
+    func testABackupComesBackUnchanged() throws {
+        var profile = AppData()
+        profile.hasOnboarded = true
+        profile.points = 340
+        profile.completedDays = ["2026-12-14", "2026-12-15"]
+        profile.records[16].seen = 4
+        var scenes = SceneData()
+        scenes.readAlong = false
+        let back = try Backup.decode(try Backup.encode(profile: profile, scenes: scenes))
+        XCTAssertEqual(back.profile, profile)
+        XCTAssertEqual(back.scenes, scenes)
+        XCTAssertEqual(back.summary, "2 days written, 340 points")
+    }
+
+    func testFilesThatAreNotBackupsAreRefused() throws {
+        XCTAssertThrowsError(try Backup.decode(Data("hello".utf8))) {
+            XCTAssertEqual($0 as? Backup.Failure, .notABackup)
+        }
+        XCTAssertThrowsError(try Backup.decode(Data(#"{"format":"Something else","version":1}"#.utf8))) {
+            XCTAssertEqual($0 as? Backup.Failure, .notABackup)
+        }
+        XCTAssertThrowsError(try Backup.decode(Data(#"{"format":"FrancNumero backup","version":1}"#.utf8))) {
+            XCTAssertEqual($0 as? Backup.Failure, .notABackup)
+        }
+    }
+
+    func testABackupFromANewerAppIsRefusedPolitely() {
+        let file = #"{"format":"FrancNumero backup","version":99,"anything":true}"#
+        XCTAssertThrowsError(try Backup.decode(Data(file.utf8))) {
+            XCTAssertEqual($0 as? Backup.Failure, .madeByNewerApp)
+        }
+    }
+
+    @MainActor
+    func testRestoringScenesKeepsTheOldOnesAside() {
+        let name = "FrancNumeroTests.restore.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        let store = SceneStore(defaults: defaults)
+        store.record(kind: .phone, tier: 1, grade: 18, day: "2026-12-15")
+        let before = store.data
+        var restored = SceneData()
+        restored.readAlong = false
+        store.replace(with: restored)
+        XCTAssertEqual(store.data, restored)
+        XCTAssertEqual(SceneStore(defaults: defaults).data, restored)
+        let kept = defaults.data(forKey: SceneStore.beforeRestoreKey).flatMap { try? JSONDecoder().decode(SceneData.self, from: $0) }
+        XCTAssertEqual(kept, before)
+    }
+}

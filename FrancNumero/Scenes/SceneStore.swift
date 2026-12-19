@@ -76,6 +76,8 @@ final class SceneStore: ObservableObject {
     static let storageKey = "francnumero.scenes.v1"
     /// Saved data that could not be read is parked here instead of being overwritten.
     static let unreadableKey = "francnumero.scenes.unreadable"
+    /// The progress that was replaced by the last restore from a backup.
+    static let beforeRestoreKey = "francnumero.scenes.beforerestore"
 
     private let defaults: UserDefaults
 
@@ -115,6 +117,13 @@ final class SceneStore: ObservableObject {
     /// Forgets best marks, opened speeds and scene settings (used by "Reset all progress").
     func reset() {
         data = SceneData()
+        save()
+    }
+
+    /// Swaps in the scenes from a backup, keeping the current ones aside first.
+    func replace(with restored: SceneData) {
+        if let raw = try? JSONEncoder().encode(data) { defaults.set(raw, forKey: Self.beforeRestoreKey) }
+        data = restored
         save()
     }
 
