@@ -1,5 +1,10 @@
 # Changelog
 
+## Round 9: the bulletin, part 1 (rules)
+
+- A weekly report card out of 20: attendance 30%, daily quests 30%, Friday test 40%. Weeks run Monday to Sunday; frozen days and days before you started are left out.
+- Finished weeks are written automatically (the last 12 are kept) and are part of backups. The Friday test and the Cahier screen come next.
+
 ## Round 8: backup
 
 - Settings: "Back up my progress" shares one JSON file (Files, AirDrop, Mail); "Restore from a backup" reads it back after a check and a confirmation.

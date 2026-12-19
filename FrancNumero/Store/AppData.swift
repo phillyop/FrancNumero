@@ -40,13 +40,17 @@ struct AppData: Codable, Equatable {
     var testOutDay: [String: String] = [:]
     /// One daily quest per day, newest last.
     var quests: [QuestRecord] = []
+    /// Weekly report cards, oldest first.
+    var bulletins: [Bulletin] = []
+    /// Friday test results: the week's Monday -> answers right out of ten.
+    var weeklyTests: [String: Int] = [:]
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
         case version, hasOnboarded, points, records, unlockedCount, streak
         case completedDays, excusedDays, sessions, gommettes, tornDay, tornCount
-        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay, quests
+        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay, quests, bulletins, weeklyTests
     }
 
     init(from decoder: Decoder) throws {
@@ -71,6 +75,9 @@ struct AppData: Codable, Equatable {
         testOutDay = try c.decodeIfPresent([String: String].self, forKey: .testOutDay) ?? [:]
         // A quest log that can't be read is dropped, so it can never cost a learner their progress.
         quests = (try? c.decodeIfPresent([QuestRecord].self, forKey: .quests)) ?? []
+        // Same for report cards: a problem here must never cost the rest of the profile.
+        bulletins = (try? c.decodeIfPresent([Bulletin].self, forKey: .bulletins)) ?? []
+        weeklyTests = (try? c.decodeIfPresent([String: Int].self, forKey: .weeklyTests)) ?? [:]
 
         // Keep the invariants the rest of the app relies on.
         if records.count < 101 {

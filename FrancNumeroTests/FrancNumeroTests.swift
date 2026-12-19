@@ -1697,3 +1697,90 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(kept, before)
     }
 }
+
+final class BulletinTests: XCTestCase {
+    // Monday 14 December 2026 to Sunday 20 December.
+    private let week = "2026-12-14"
+    private var allDays: [String] { BulletinRules.days(of: week) }
+
+    private func quests(_ days: [String]) -> [QuestRecord] {
+        days.map { day -> QuestRecord in var q = QuestRecord(day: day, kind: .twoPages, target: 2); q.progress = 2; return q }
+    }
+
+    private func make(pages: [String], excused: [String] = [], questDays: [String], test: Int?,
+                      firstDay: String? = nil) -> Bulletin {
+        BulletinRules.make(week: week, completed: Set(pages), excused: Set(excused), quests: quests(questDays),
+                           testCorrect: test, firstDay: firstDay)
+    }
+
+    func testWeeksStartOnMonday() {
+        XCTAssertEqual(BulletinRules.weekStart(of: "2026-12-14"), "2026-12-14")
+        XCTAssertEqual(BulletinRules.weekStart(of: "2026-12-17"), "2026-12-14")
+        XCTAssertEqual(BulletinRules.weekStart(of: "2026-12-20"), "2026-12-14")
+        XCTAssertEqual(BulletinRules.weekStart(of: "2026-12-21"), "2026-12-21")
+        XCTAssertEqual(allDays.last, "2026-12-20")
+    }
+
+    func testAPerfectWeekIsTwenty() {
+        let b = make(pages: allDays, questDays: allDays, test: 10)
+        XCTAssertEqual(b.grade, 20)
+        XCTAssertEqual(b.days, 7)
+    }
+
+    func testTheWeightsAreThirtyThirtyForty() {
+        XCTAssertEqual(make(pages: allDays, questDays: [], test: 10).grade, 14)   // no quests: -6
+        XCTAssertEqual(make(pages: [], questDays: allDays, test: 10).grade, 14)   // no pages: -6
+        XCTAssertEqual(make(pages: allDays, questDays: allDays, test: 0).grade, 12) // test 0/10: -8
+        XCTAssertEqual(make(pages: allDays, questDays: allDays, test: nil).grade, 12)
+        XCTAssertEqual(make(pages: Array(allDays.prefix(5)), questDays: Array(allDays.prefix(5)), test: 6).grade, 13)
+    }
+
+    func testASkippedTestIsGentleAndDifferent() {
+        let skipped = make(pages: allDays, questDays: allDays, test: nil)
+        XCTAssertNil(skipped.test)
+        XCTAssertEqual(skipped.remark.french, "Il manque le contrôle.")
+        XCTAssertNotEqual(make(pages: allDays, questDays: allDays, test: 0).remark.french, skipped.remark.french)
+    }
+
+    func testFrozenDaysAndDaysBeforeStartingAreLeftOut() {
+        let frozen = Array(allDays[2...3])
+        let pages = allDays.filter { !frozen.contains($0) }
+        let b = make(pages: pages, excused: frozen, questDays: pages, test: 10)
+        XCTAssertEqual(b.days, 5)
+        XCTAssertEqual(b.grade, 20)
+        let late = make(pages: Array(allDays[2...]), questDays: Array(allDays[2...]), test: 10, firstDay: allDays[2])
+        XCTAssertEqual(late.days, 5)
+        XCTAssertEqual(late.grade, 20)
+    }
+
+    func testAWeekOfOnlyFrozenDaysGivesFullMarksForThoseParts() {
+        let b = make(pages: [], excused: allDays, questDays: [], test: 5)
+        XCTAssertEqual(b.days, 0)
+        XCTAssertEqual(b.grade, 16)   // 12 for the two full parts, 4 for half the test
+    }
+
+    func testWhichWeeksNeedAReportCard() {
+        // Today is Tuesday 22 December: the week of the 14th is finished, the 21st is not.
+        XCTAssertEqual(BulletinRules.weeksToClose(today: "2026-12-22", existing: [], firstDay: "2026-12-16"), ["2026-12-14"])
+        XCTAssertEqual(BulletinRules.weeksToClose(today: "2026-12-22", existing: [], firstDay: "2026-12-22"), [])
+        XCTAssertEqual(BulletinRules.weeksToClose(today: "2026-12-22", existing: [], firstDay: nil), [])
+        let have = [make(pages: [], questDays: [], test: nil)]
+        XCTAssertEqual(BulletinRules.weeksToClose(today: "2026-12-29", existing: have, firstDay: "2026-12-01"),
+                       ["2026-11-30", "2026-12-07", "2026-12-21"])
+        let many = BulletinRules.weeksToClose(today: "2026-12-22", existing: [], firstDay: "2024-01-01")
+        XCTAssertEqual(many.count, BulletinRules.weeksKept)
+        XCTAssertEqual(many.last, "2026-12-14")
+    }
+
+    func testReportCardsSurviveSavingAndOldProfilesStillLoad() throws {
+        var profile = AppData()
+        profile.bulletins = [make(pages: allDays, questDays: allDays, test: 7)]
+        profile.weeklyTests = [week: 7]
+        let back = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(profile))
+        XCTAssertEqual(back, profile)
+        let old = try JSONDecoder().decode(AppData.self, from: Data(#"{"points": 5}"#.utf8))
+        XCTAssertEqual(old.bulletins, [])
+        let damaged = try JSONDecoder().decode(AppData.self, from: Data(#"{"points": 5, "bulletins": "nonsense"}"#.utf8))
+        XCTAssertEqual(damaged.points, 5)
+    }
+}

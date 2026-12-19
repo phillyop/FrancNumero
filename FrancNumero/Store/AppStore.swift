@@ -72,6 +72,7 @@ final class AppStore: ObservableObject {
     init() {
         data = Self.load()
         todayKey = DayKey.key(for: Date())
+        closeWeeks()
     }
 
     // MARK: Persistence
@@ -111,6 +112,25 @@ final class AppStore: ObservableObject {
             todayKey = now
             refreshWidgets()
         }
+        closeWeeks()
+    }
+
+    /// Writes the report card for every finished week that doesn't have one. It waits while a
+    /// freeze decision is pending, because a freeze would change those days.
+    func closeWeeks() {
+        guard data.hasOnboarded, streakStatus != .protected else { return }
+        let weeks = BulletinRules.weeksToClose(today: todayKey, existing: data.bulletins,
+                                               firstDay: data.completedDays.min())
+        guard !weeks.isEmpty else { return }
+        mutate { d in
+            for week in weeks {
+                d.bulletins.append(BulletinRules.make(
+                    week: week, completed: Set(d.completedDays), excused: Set(d.excusedDays), quests: d.quests,
+                    testCorrect: d.weeklyTests[week], firstDay: d.completedDays.min()))
+            }
+            d.bulletins.sort { $0.week < $1.week }
+            if d.bulletins.count > BulletinRules.weeksKept { d.bulletins.removeFirst(d.bulletins.count - BulletinRules.weeksKept) }
+        }
     }
 
     // MARK: Derived state
@@ -138,6 +158,7 @@ final class AppStore: ObservableObject {
             d.streak.lastDay = yesterday
         }
         refreshWidgets()
+        closeWeeks()
     }
 
     /// The learner chose to let the run go.
@@ -147,6 +168,7 @@ final class AppStore: ObservableObject {
             d.streak.lastDay = nil
         }
         refreshWidgets()
+        closeWeeks()
     }
     var completedToday: Bool { data.completedDays.contains(todayKey) }
 
