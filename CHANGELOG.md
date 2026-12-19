@@ -1,5 +1,10 @@
 # Changelog
 
+## Round 10: the Friday test
+
+- Friday to Sunday, Today shows “Le contrôle”: ten questions, one try each, on numbers you met this week (topped up from ones you know). It's 40% of the bulletin, gives no points and never touches your run.
+- A test closed halfway saves nothing and can be started again.
+
 ## Round 9: the bulletin, part 1 (rules)
 
 - A weekly report card out of 20: attendance 30%, daily quests 30%, Friday test 40%. Weeks run Monday to Sunday; frozen days and days before you started are left out.

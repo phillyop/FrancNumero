@@ -10,6 +10,8 @@ struct LessonRequest: Identifiable {
     var forced: [Int] = []
     /// Take the test-out for this chapter instead of a normal page.
     var testOutChapter: Int? = nil
+    /// Take the Friday test for the weekly bulletin.
+    var weeklyTest = false
 }
 
 struct LessonSummary {
@@ -35,6 +37,13 @@ struct TestOutSummary {
     let total: Int
     /// The chapter this pass opened, if any.
     let unlocked: Chapter?
+    let failed: [Int]
+}
+
+/// The result of the Friday test.
+struct WeeklyTestSummary {
+    let correct: Int
+    let total: Int
     let failed: [Int]
 }
 
@@ -231,6 +240,13 @@ final class AppStore: ObservableObject {
             return LessonEngine(exercises: exercises, mode: .test)
         }
 
+        if request.weeklyTest {
+            let numbers = BulletinRules.testNumbers(unlocked: unlockedNumbers, records: data.records,
+                                                    today: todayKey, using: &rng)
+            let exercises = SessionBuilder.buildTest(pool: numbers, audioAvailable: audio, using: &rng)
+            return LessonEngine(exercises: exercises, mode: .test)
+        }
+
         // The daily page carries today's quest numbers, so the quest can always be finished.
         var forced = request.forced
         if request.chapter == nil {
@@ -257,6 +273,23 @@ final class AppStore: ObservableObject {
             mutate { $0.hasSeenSpellingRules = true }
         }
         return LessonEngine(exercises: exercises, mode: lessonMode)
+    }
+
+    // MARK: Friday test
+
+    /// A learner who hasn't written a first page isn't tested yet.
+    var weeklyTestStatus: WeeklyTestStatus {
+        data.completedDays.isEmpty ? .notYet : BulletinRules.testStatus(today: todayKey, tests: data.weeklyTests)
+    }
+
+    /// Saves the Friday test's mark for the bulletin. It gives no points and doesn't touch the run.
+    /// A test closed halfway saves nothing, so it can be started again.
+    func completeWeeklyTest(_ engine: LessonEngine) -> WeeklyTestSummary {
+        let correct = min(engine.correctCount, BulletinRules.testQuestions)
+        if case .available(let week) = weeklyTestStatus {
+            mutate { $0.weeklyTests[week] = correct }
+        }
+        return WeeklyTestSummary(correct: correct, total: engine.gradedCount, failed: engine.failedNumbers)
     }
 
     // MARK: Test-out

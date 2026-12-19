@@ -490,3 +490,60 @@ struct TestOutResultView: View {
         }
     }
 }
+
+// MARK: - Friday test result
+
+struct WeeklyTestResultView: View {
+    let summary: WeeklyTestSummary
+    var onDone: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    Text("Le contrôle")
+                        .font(Typeface.hand(46, relativeTo: .largeTitle))
+                        .foregroundStyle(Palette.pen)
+                        .padding(.top, 24)
+
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text("\(summary.correct)")
+                            .font(Typeface.numeral(96, relativeTo: .largeTitle))
+                        Text("/\(summary.total)")
+                            .font(Typeface.numeral(40, relativeTo: .title))
+                    }
+                    .foregroundStyle(Palette.ink)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(summary.correct) out of \(summary.total)")
+
+                    Text("This is 40% of this week’s bulletin. Your streak and points are untouched.")
+                        .font(Typeface.serif(.body))
+                        .foregroundStyle(Palette.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if !summary.failed.isEmpty {
+                        Text("Missed: " + summary.failed.prefix(10).map(String.init).joined(separator: ", ")
+                             + ". They come back in your reviews.")
+                            .font(Typeface.serif(.callout).italic())
+                            .foregroundStyle(Palette.pen)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.leading, Metrics.pagePadding)
+                .padding(.trailing, 24)
+                .padding(.bottom, 24)
+            }
+            .scrollIndicators(.hidden)
+
+            Button {
+                onDone()
+            } label: {
+                Text("Back to Today")
+            }
+            .buttonStyle(InkButtonStyle(kind: .primary))
+            .padding(.horizontal, 22)
+            .padding(.top, 4)
+            .padding(.bottom, 16)
+        }
+    }
+}

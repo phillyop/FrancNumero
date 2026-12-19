@@ -20,6 +20,13 @@ struct Bulletin: Codable, Equatable, Identifiable {
     var remark: (french: String, english: String) { BulletinRules.remark(grade: grade, testSkipped: test == nil) }
 }
 
+/// Where the Friday test stands this week.
+enum WeeklyTestStatus: Equatable {
+    case notYet                                   // Monday to Thursday
+    case available(week: String)                  // Friday to Sunday, not taken yet
+    case done(week: String, correct: Int)
+}
+
 enum BulletinRules {
     static let attendanceWeight = 0.3
     static let homeworkWeight = 0.3
@@ -71,6 +78,29 @@ enum BulletinRules {
             week = DayKey.adding(-7, to: week, calendar: calendar)
         }
         return weeks
+    }
+
+    /// The test opens on Friday and stays open until Sunday night, so one busy Friday costs nothing.
+    static func testStatus(today: String, tests: [String: Int], calendar: Calendar = .current) -> WeeklyTestStatus {
+        let week = weekStart(of: today, calendar: calendar)
+        if let correct = tests[week] { return .done(week: week, correct: correct) }
+        return DayKey.daysBetween(week, today, calendar: calendar) >= 4 ? .available(week: week) : .notYet
+    }
+
+    /// The numbers for the Friday test: the ones met this week first, then others already known,
+    /// then (for a beginner) any unlocked number, so there are always ten.
+    static func testNumbers<G: RandomNumberGenerator>(unlocked: [Int], records: [MasteryRecord], today: String,
+                                                      calendar: Calendar = .current, using rng: inout G) -> [Int] {
+        let week = weekStart(of: today, calendar: calendar)
+        let known = unlocked.filter { records.indices.contains($0) && records[$0].seen > 0 }
+        let thisWeek = known.filter { (records[$0].lastSeen ?? "") >= week }.shuffled(using: &rng)
+        let others = known.filter { !thisWeek.contains($0) }.shuffled(using: &rng)
+        var picked = Array((thisWeek + others).prefix(testQuestions))
+        if picked.count < testQuestions {
+            let rest = unlocked.filter { !picked.contains($0) }.shuffled(using: &rng)
+            picked += rest.prefix(testQuestions - picked.count)
+        }
+        return picked
     }
 
     static func remark(grade: Int, testSkipped: Bool) -> (french: String, english: String) {

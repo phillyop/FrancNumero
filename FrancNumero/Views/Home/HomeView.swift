@@ -14,6 +14,7 @@ struct HomeView: View {
                     freezeCard
                     todayBlock
                     questBlock
+                    testBlock
                     weekBlock
                     focusBlock
                     factBlock
@@ -225,6 +226,48 @@ struct HomeView: View {
                 stampDate: stampDate,
                 onStart: { startQuest(quest) }
             )
+        }
+    }
+
+    // MARK: Friday test
+
+    @ViewBuilder
+    private var testBlock: some View {
+        switch store.weeklyTestStatus {
+        case .available:
+            VStack(alignment: .leading, spacing: 12) {
+                Hairline()
+                Text("Le contrôle")
+                    .font(Typeface.hand(30, relativeTo: .title2))
+                    .foregroundStyle(Palette.pen)
+                    .padding(.top, 6)
+                Text("Ten questions, one try each, on numbers you know. It is 40% of this week’s bulletin and stays open until Sunday night.")
+                    .font(Typeface.serif(.body))
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    store.lessonRequest = LessonRequest(weeklyTest: true)
+                } label: {
+                    Text("Take the test")
+                }
+                .buttonStyle(InkButtonStyle(kind: .secondary))
+                Text("No points, and it never affects your run.")
+                    .font(Typeface.ui(.footnote))
+                    .foregroundStyle(Palette.inkMuted)
+            }
+        case .done(_, let correct):
+            VStack(alignment: .leading, spacing: 8) {
+                Hairline()
+                Text("Le contrôle")
+                    .font(Typeface.hand(30, relativeTo: .title2))
+                    .foregroundStyle(Palette.pen)
+                    .padding(.top, 6)
+                Text("Done: \(correct) out of \(BulletinRules.testQuestions). A new test opens next Friday.")
+                    .font(Typeface.serif(.body))
+                    .foregroundStyle(Palette.inkMuted)
+            }
+        case .notYet:
+            EmptyView()
         }
     }
 

@@ -8,12 +8,13 @@ struct LessonFlowView: View {
 
     let request: LessonRequest
 
-    private enum Stage { case playing, torn, correction, result, testResult }
+    private enum Stage { case playing, torn, correction, result, testResult, weeklyResult }
 
     @State private var engine = LessonEngine(exercises: [], mode: .standard)
     @State private var stage: Stage = .playing
     @State private var summary: LessonSummary?
     @State private var testSummary: TestOutSummary?
+    @State private var weeklySummary: WeeklyTestSummary?
     @State private var failedOnPage: [Int] = []
     @State private var started = false
     @State private var questWasDone = false
@@ -43,6 +44,10 @@ struct LessonFlowView: View {
                 if let testSummary {
                     TestOutResultView(summary: testSummary, onDone: { dismiss() })
                 }
+            case .weeklyResult:
+                if let weeklySummary {
+                    WeeklyTestResultView(summary: weeklySummary, onDone: { dismiss() })
+                }
             }
         }
         .onAppear {
@@ -69,6 +74,9 @@ struct LessonFlowView: View {
         case .finished:
             if engine.exercises.isEmpty {
                 dismiss()
+            } else if request.weeklyTest {
+                weeklySummary = store.completeWeeklyTest(engine)
+                stage = .weeklyResult
             } else if let chapter = request.testOutChapter {
                 testSummary = store.completeTestOut(engine, chapterID: chapter)
                 stage = .testResult

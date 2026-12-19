@@ -1784,3 +1784,43 @@ final class BulletinTests: XCTestCase {
         XCTAssertEqual(damaged.points, 5)
     }
 }
+
+final class WeeklyTestTests: XCTestCase {
+    func testItOpensOnFridayAndStaysOpenUntilSunday() {
+        let tests: [String: Int] = [:]
+        for day in ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"] {
+            XCTAssertEqual(BulletinRules.testStatus(today: day, tests: tests), .notYet)
+        }
+        for day in ["2026-12-18", "2026-12-19", "2026-12-20"] {
+            XCTAssertEqual(BulletinRules.testStatus(today: day, tests: tests), .available(week: "2026-12-14"))
+        }
+        XCTAssertEqual(BulletinRules.testStatus(today: "2026-12-19", tests: ["2026-12-14": 7]),
+                       .done(week: "2026-12-14", correct: 7))
+        XCTAssertEqual(BulletinRules.testStatus(today: "2026-12-21", tests: ["2026-12-14": 7]), .notYet)
+    }
+
+    func testNumbersMetThisWeekComeFirstAndThereAreAlwaysTen() {
+        var records = Array(repeating: MasteryRecord(), count: 101)
+        for n in 0...39 { records[n].seen = 3; records[n].lastSeen = "2026-12-01" }
+        for n in [21, 33, 38] { records[n].lastSeen = "2026-12-16" }
+        var rng = SystemRandomNumberGenerator()
+        let picked = BulletinRules.testNumbers(unlocked: Array(0...39), records: records,
+                                               today: "2026-12-18", using: &rng)
+        XCTAssertEqual(picked.count, 10)
+        XCTAssertEqual(Set(picked).count, 10)
+        XCTAssertTrue(Set(picked).isSuperset(of: [21, 33, 38]))
+        // A beginner who has met nothing is still given ten different unlocked numbers.
+        let fresh = BulletinRules.testNumbers(unlocked: Array(0...10), records: Array(repeating: MasteryRecord(), count: 101),
+                                              today: "2026-12-18", using: &rng)
+        XCTAssertEqual(Set(fresh).count, 10)
+        XCTAssertTrue(fresh.allSatisfy { $0 <= 10 })
+    }
+
+    func testTheTestHasTenQuestionsOnTheChosenNumbers() {
+        var rng = SystemRandomNumberGenerator()
+        let numbers = [3, 16, 21, 33, 38, 47, 60, 71, 77, 97]
+        let exercises = SessionBuilder.buildTest(pool: numbers, audioAvailable: true, using: &rng)
+        XCTAssertEqual(exercises.count, 10)
+        XCTAssertEqual(Set(exercises.map { $0.number }), Set(numbers))
+    }
+}
