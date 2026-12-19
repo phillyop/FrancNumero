@@ -1,5 +1,9 @@
 # Changelog
 
+## Round 12: fair first report cards
+
+- Weeks from before the bulletin existed are no longer graded (they had no Friday test or quests, so they scored 6/20 for a full week of pages). Grading starts with the week the bulletin first ran, and the old cards are cleared once.
+
 ## Round 11: bulletins in the Cahier
 
 - The Cahier lists the last six weekly bulletins: grade, teacher's remark and a line for days, quests and test.

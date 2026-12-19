@@ -74,11 +74,14 @@ enum BulletinRules {
 
     /// Finished weeks that still need a report card, oldest first: from the learner's first week
     /// up to last week, at most the last `weeksKept`.
-    static func weeksToClose(today: String, existing: [Bulletin], firstDay: String?,
+    /// `notBefore` is the first week that is graded at all: weeks from before the report card
+    /// existed had no Friday test or quests, so grading them would only mark the learner down.
+    static func weeksToClose(today: String, existing: [Bulletin], firstDay: String?, notBefore: String? = nil,
                              calendar: Calendar = .current) -> [String] {
         guard let firstDay else { return [] }
         let current = weekStart(of: today, calendar: calendar)
-        let first = weekStart(of: firstDay, calendar: calendar)
+        var first = weekStart(of: firstDay, calendar: calendar)
+        if let notBefore, notBefore > first { first = notBefore }
         var weeks: [String] = []
         var week = DayKey.adding(-7, to: current, calendar: calendar)
         while week >= first && weeks.count < weeksKept {
@@ -86,6 +89,12 @@ enum BulletinRules {
             week = DayKey.adding(-7, to: week, calendar: calendar)
         }
         return weeks
+    }
+
+    /// One-off clean-up for report cards written before grading began: earlier weeks that were
+    /// marked with a missed test, because the test didn't exist yet, are removed.
+    static func withoutUnfairBackfill(_ bulletins: [Bulletin], gradingStarts: String) -> [Bulletin] {
+        bulletins.filter { !($0.week < gradingStarts && $0.test == nil) }
     }
 
     /// The test opens on Friday and stays open until Sunday night, so one busy Friday costs nothing.

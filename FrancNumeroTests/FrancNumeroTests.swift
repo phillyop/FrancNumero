@@ -1835,3 +1835,35 @@ final class BulletinDisplayTests: XCTestCase {
         XCTAssertEqual(frozen.summaryLine, "freeze days only, 0 quests, test 5/10")
     }
 }
+
+final class BulletinStartTests: XCTestCase {
+    private func card(_ week: String, test: Int?) -> Bulletin {
+        Bulletin(week: week, pages: 7, days: 7, quests: 0, test: test, grade: 6)
+    }
+
+    func testWeeksBeforeGradingBeganAreNotClosed() {
+        let weeks = BulletinRules.weeksToClose(today: "2026-12-22", existing: [], firstDay: "2026-11-01",
+                                               notBefore: "2026-12-14")
+        XCTAssertEqual(weeks, ["2026-12-14"])
+        XCTAssertEqual(BulletinRules.weeksToClose(today: "2026-12-19", existing: [], firstDay: "2026-11-01",
+                                                  notBefore: "2026-12-14"), [])
+    }
+
+    func testOldUnfairReportCardsAreRemovedOnce() {
+        let saved = [card("2026-11-30", test: nil), card("2026-12-07", test: nil), card("2026-12-14", test: 9)]
+        let kept = BulletinRules.withoutUnfairBackfill(saved, gradingStarts: "2026-12-21")
+        XCTAssertEqual(kept.map { $0.week }, ["2026-12-14"])
+        // A missed test from the grading period itself is a real result and stays.
+        XCTAssertEqual(BulletinRules.withoutUnfairBackfill([card("2026-12-14", test: nil)],
+                                                           gradingStarts: "2026-12-14").count, 1)
+    }
+
+    func testTheStartWeekIsSavedAndOldProfilesHaveNone() throws {
+        var profile = AppData()
+        XCTAssertNil(profile.bulletinsFrom)
+        profile.bulletinsFrom = "2026-12-14"
+        let back = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(profile))
+        XCTAssertEqual(back.bulletinsFrom, "2026-12-14")
+        XCTAssertNil(try JSONDecoder().decode(AppData.self, from: Data(#"{"points": 1}"#.utf8)).bulletinsFrom)
+    }
+}

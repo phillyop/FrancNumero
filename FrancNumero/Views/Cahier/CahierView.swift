@@ -359,7 +359,7 @@ struct CahierView: View {
         [
             ("Dates and days", "Days, months, calendar dates, birthdays."),
             ("Years", "Famous years like 1789 and 2026, said the French way."),
-            ("The school year", "Classes from CP to Terminale, a weekly report card and a class to compete in.")
+            ("The school year", "Classes from CP to Terminale, and a class to compete in.")
         ]
     }
 }

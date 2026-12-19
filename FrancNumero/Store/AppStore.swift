@@ -128,8 +128,16 @@ final class AppStore: ObservableObject {
     /// freeze decision is pending, because a freeze would change those days.
     func closeWeeks() {
         guard data.hasOnboarded, streakStatus != .protected else { return }
+        // Grading starts with the week this first runs in. Older weeks had no test or quests.
+        let thisWeek = BulletinRules.weekStart(of: todayKey)
+        if data.bulletinsFrom == nil {
+            mutate { d in
+                d.bulletinsFrom = thisWeek
+                d.bulletins = BulletinRules.withoutUnfairBackfill(d.bulletins, gradingStarts: thisWeek)
+            }
+        }
         let weeks = BulletinRules.weeksToClose(today: todayKey, existing: data.bulletins,
-                                               firstDay: data.completedDays.min())
+                                               firstDay: data.completedDays.min(), notBefore: data.bulletinsFrom)
         guard !weeks.isEmpty else { return }
         mutate { d in
             for week in weeks {
