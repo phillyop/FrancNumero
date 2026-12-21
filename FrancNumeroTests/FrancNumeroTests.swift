@@ -1174,7 +1174,8 @@ final class TimeSceneTests: XCTestCase {
     }
 
     func testTheClockIsOneOfTheScenes() {
-        XCTAssertEqual(SceneKind.allCases.count, 3)
+        XCTAssertEqual(SceneKind.allCases.count, 4)
+        XCTAssertTrue(SceneKind.allCases.contains(.date))
         XCTAssertTrue(SceneKind.allCases.contains(.time))
     }
 
@@ -1865,5 +1866,146 @@ final class BulletinStartTests: XCTestCase {
         let back = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(profile))
         XCTAssertEqual(back.bulletinsFrom, "2026-12-14")
         XCTAssertNil(try JSONDecoder().decode(AppData.self, from: Data(#"{"points": 1}"#.utf8)).bulletinsFrom)
+    }
+}
+
+final class DateSceneTests: XCTestCase {
+    private let frame = DateScene.frames[0]
+
+    func testADateWithoutAYearIsDayAndMonth() {
+        let item = DateScene.item(frame: frame, day: 1, month: 3, year: nil)
+        XCTAssertEqual(item.spoken, "Mon anniversaire, c’est le premier mars.")
+        XCTAssertEqual(item.answers, ["01", "03"])
+        XCTAssertEqual(item.layout, .date(year: false))
+        XCTAssertEqual(item.chunks.map { $0.words }, ["le premier", "mars"])
+        XCTAssertEqual(item.numbers.count, 2)
+        XCTAssertNil(item.numbers[0])
+    }
+
+    func testADateWithAYearSaysItTheFrenchWayAndFeedsTheChart() {
+        let item = DateScene.item(frame: frame, day: 23, month: 7, year: 2031)
+        XCTAssertTrue(item.spoken.contains("le vingt-trois juillet deux mille trente et un"), item.spoken)
+        XCTAssertEqual(item.answers, ["23", "07", "2031"])
+        XCTAssertEqual(item.layout, .date(year: true))
+        XCTAssertEqual(item.numbers, [23, nil, 31])
+        let old = DateScene.item(frame: frame, day: 14, month: 12, year: 1989)
+        XCTAssertTrue(old.spoken.contains("mille neuf cent quatre-vingt-neuf"), old.spoken)
+        XCTAssertEqual(old.numbers, [14, nil, 89])
+    }
+
+    func testMonthLengthsAndLeapYears() {
+        XCTAssertEqual(DateScene.daysIn(month: 2, year: 2024), 29)
+        XCTAssertEqual(DateScene.daysIn(month: 2, year: 2100), 28)
+        XCTAssertEqual(DateScene.daysIn(month: 2, year: 2000), 29)
+        XCTAssertEqual(DateScene.daysIn(month: 4, year: 2026), 30)
+        XCTAssertEqual(DateScene.daysIn(month: 12, year: 2026), 31)
+    }
+
+    func testGeneratedDatesAreAlwaysRealAndWithinWhatIsUnlocked() {
+        var rng = SeededGenerator(seed: 11)
+        for limit in [19, 25, 100] {
+            for tier in 1...3 {
+                let context = SceneFactory.Context(limit: limit, tier: tier, year: 2026)
+                for _ in 0..<30 {
+                    let items = SceneFactory.items(kind: .date, context: context, using: &rng)
+                    XCTAssertEqual(items.count, 5)
+                    for item in items {
+                        let day = Int(item.answers[0])!, month = Int(item.answers[1])!
+                        XCTAssertTrue((1...12).contains(month), item.spoken)
+                        let year = item.answers.count > 2 ? Int(item.answers[2])! : 2024
+                        XCTAssertLessThanOrEqual(day, DateScene.daysIn(month: month, year: year), item.spoken)
+                        XCTAssertLessThanOrEqual(day, max(limit, 19), item.spoken)
+                        XCTAssertGreaterThanOrEqual(day, 1)
+                    }
+                }
+            }
+        }
+    }
+
+    func testYearsComeFromNormalAndOnlyOnceZeroToOneHundredIsUnlocked() {
+        var rng = SeededGenerator(seed: 3)
+        func withYear(limit: Int, tier: Int) -> Bool {
+            let context = SceneFactory.Context(limit: limit, tier: tier, year: 2026)
+            return (0..<20).contains { _ in
+                SceneFactory.items(kind: .date, context: context, using: &rng)
+                    .contains { $0.layout == .date(year: true) }
+            }
+        }
+        XCTAssertFalse(withYear(limit: 100, tier: 1))
+        XCTAssertFalse(withYear(limit: 60, tier: 2))
+        XCTAssertTrue(withYear(limit: 100, tier: 2))
+        XCTAssertTrue(withYear(limit: 100, tier: 3))
+    }
+
+    func testARoundIsFiveDifferentSituations() {
+        var rng = SeededGenerator(seed: 8)
+        for _ in 0..<30 {
+            let items = SceneFactory.items(kind: .date, context: SceneFactory.Context(limit: 100, tier: 2, year: 2026), using: &rng)
+            XCTAssertEqual(Set(items.map { $0.context }).count, 5)
+        }
+    }
+
+    func testYearsStayInTheFutureForExpiriesAndBeforeTheNowForBirths() {
+        XCTAssertGreaterThan(DateScene.Years.expiry.range(thisYear: 2026, wide: false).lowerBound, 2026)
+        XCTAssertLessThan(DateScene.Years.birth.range(thisYear: 2026, wide: true).upperBound, 2026)
+        XCTAssertGreaterThanOrEqual(DateScene.Years.soon.range(thisYear: 2026, wide: false).lowerBound, 2026)
+    }
+}
+
+final class DatePadTests: XCTestCase {
+    func testTheDayThenTheMonthThenTheYear() {
+        var pad = PadState(layout: .date(year: true))
+        XCTAssertEqual(pad.activeSlot, 0)
+        pad.digit(2); pad.digit(3)
+        XCTAssertEqual(pad.activeSlot, 1)
+        pad.selectMonth(7)
+        XCTAssertEqual(pad.entries[1], "07")
+        XCTAssertEqual(pad.activeSlot, 2)
+        XCTAssertFalse(pad.isComplete)
+        pad.digit(0)                                  // a year never starts with 0
+        XCTAssertEqual(pad.entries[2], "")
+        for digit in [2, 0, 3, 1] { pad.digit(digit) }
+        pad.digit(9)                                  // the boxes are full
+        XCTAssertEqual(pad.values, ["23", "07", "2031"])
+        XCTAssertTrue(pad.isComplete)
+        XCTAssertNil(pad.activeSlot)
+    }
+
+    func testAnotherMonthReplacesTheFirstAndBackspaceGoesBackwards() {
+        var pad = PadState(layout: .date(year: true))
+        pad.digit(1); pad.digit(4)
+        pad.selectMonth(12)
+        pad.selectMonth(3)
+        XCTAssertEqual(pad.entries[1], "03")
+        pad.digit(1); pad.digit(9)
+        pad.backspace()
+        XCTAssertEqual(pad.entries[2], "1")
+        pad.backspace()
+        pad.backspace()
+        XCTAssertEqual(pad.entries[1], "")           // the month is cleared whole, not to "0"
+        pad.backspace()
+        XCTAssertEqual(pad.entries[0], "1")
+        pad.selectMonth(13)
+        XCTAssertEqual(pad.entries[1], "")
+    }
+
+    func testWithoutAYearTheDayAndMonthAreEnough() {
+        var pad = PadState(layout: .date(year: false))
+        pad.digit(0); pad.digit(1)
+        XCTAssertFalse(pad.isComplete)
+        pad.selectMonth(3)
+        XCTAssertTrue(pad.isComplete)
+        XCTAssertEqual(pad.values, ["01", "03"])
+    }
+
+    func testADateRoundIsGradedBoxByBox() {
+        let item = DateScene.item(frame: DateScene.frames[0], day: 23, month: 7, year: 2031)
+        var round = SceneRound(kind: .date, tier: 2, items: [item])
+        var pad = PadState(layout: item.layout)
+        pad.digit(2); pad.digit(3); pad.selectMonth(7)
+        for digit in [2, 0, 3, 1] { pad.digit(digit) }
+        let grade = round.submit(pad)
+        XCTAssertEqual(grade?.marks, SceneRound.marksPerItem)
+        XCTAssertEqual(grade?.slotOK, [true, true, true])
     }
 }

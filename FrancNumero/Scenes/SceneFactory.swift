@@ -9,10 +9,17 @@ enum SceneFactory {
         var limit: Int
         /// How much to favour a number: higher for numbers the learner is weak on.
         var weight: (Int) -> Double
+        /// The speed (1 Lent, 2 Normal, 3 Rapide). Dates add the year from Normal.
+        var tier: Int
+        /// The current year, so dates "soon" and passport expiries stay in the future.
+        var year: Int
 
-        init(limit: Int, weight: @escaping (Int) -> Double = { _ in 1 }) {
+        init(limit: Int, weight: @escaping (Int) -> Double = { _ in 1 }, tier: Int = 1,
+             year: Int = Calendar.current.component(.year, from: Date())) {
             self.limit = limit
             self.weight = weight
+            self.tier = tier
+            self.year = year
         }
     }
 
@@ -28,6 +35,7 @@ enum SceneFactory {
         case .phone: return PhoneScene.items(context: context, using: &rng)
         case .price: return PriceScene.items(context: context, using: &rng)
         case .time: return TimeScene.items(context: context, using: &rng)
+        case .date: return DateScene.items(context: context, using: &rng)
         }
     }
 
@@ -316,5 +324,122 @@ enum TimeScene {
                          chunks: chunks, numbers: [hourNumber, minuteNumber],
                          layout: .slots([2, 2]),
                          parts: SceneFactory.parts(frame: frame.french, marker: "{t}", pieces: pieces))
+    }
+}
+
+// MARK: - Dates
+
+enum DateScene {
+    /// Which years a sentence can carry.
+    enum Years {
+        case none, birth, soon, expiry
+
+        func range(thisYear: Int, wide: Bool) -> ClosedRange<Int> {
+            switch self {
+            case .none: return thisYear...thisYear
+            case .birth: return wide ? 1930...(thisYear - 5) : 1960...(thisYear - 18)
+            case .soon: return wide ? (thisYear - 1)...(thisYear + 5) : thisYear...(thisYear + 2)
+            case .expiry: return (thisYear + 1)...(thisYear + (wide ? 20 : 9))
+            }
+        }
+    }
+
+    struct Frame {
+        let french: String
+        let context: String
+        let years: Years
+        /// For fixed dates (holidays, the start of school): the (day, month) choices. Empty otherwise.
+        var fixed: [(day: Int, month: Int)] = []
+    }
+
+    static let frames: [Frame] = [
+        Frame(french: "Mon anniversaire, c’est {d}.",
+              context: "A new friend tells you when their birthday is.", years: .none),
+        Frame(french: "Ma date de naissance, c’est {d}.",
+              context: "At the town hall, someone reads out a date of birth to be checked.", years: .birth),
+        Frame(french: "Le train part {d}.",
+              context: "At the station, you ask when your train leaves.", years: .none),
+        Frame(french: "Votre rendez-vous est {d}.",
+              context: "The dentist’s receptionist confirms your appointment.", years: .soon),
+        Frame(french: "Vous arrivez {d}, c’est bien ça ?",
+              context: "The hotel checks the date of your booking.", years: .soon),
+        Frame(french: "Votre passeport expire {d}.",
+              context: "At the passport office, the officer reads out the expiry date.", years: .expiry),
+        Frame(french: "Le concert a lieu {d}.",
+              context: "You ask when the concert you want to see takes place.", years: .soon),
+        Frame(french: "La rentrée est {d}.",
+              context: "A neighbour tells you when school starts again.", years: .none,
+              fixed: [(1, 9), (2, 9), (3, 9), (4, 9)]),
+        Frame(french: "Chez nous, la fête nationale, c’est {d}.",
+              context: "A friend explains France’s national day.", years: .none, fixed: [(14, 7)]),
+        Frame(french: "Noël, c’est {d}.",
+              context: "A child tells you when Christmas is.", years: .none, fixed: [(25, 12)]),
+        Frame(french: "Le jour de l’An, c’est {d}.",
+              context: "A friend tells you the date of New Year’s Day.", years: .none, fixed: [(1, 1)]),
+        Frame(french: "La fête du travail, c’est {d}.",
+              context: "A colleague mentions the public holiday in spring.", years: .none, fixed: [(1, 5)]),
+        Frame(french: "L’armistice, c’est {d}.",
+              context: "A teacher reminds the class of the November holiday.", years: .none, fixed: [(11, 11)])
+    ]
+
+    static func isLeap(_ year: Int) -> Bool { (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 }
+
+    static func daysIn(month: Int, year: Int) -> Int {
+        switch month {
+        case 2: return isLeap(year) ? 29 : 28
+        case 4, 6, 9, 11: return 30
+        default: return 31
+        }
+    }
+
+    static func items<G: RandomNumberGenerator>(context: SceneFactory.Context, using rng: inout G) -> [SceneItem] {
+        let limit = max(context.limit, 19)
+        let ordinary = frames.filter { $0.fixed.isEmpty }
+        let fixed = frames.filter { frame in frame.fixed.contains { $0.day <= limit } }
+
+        // Four everyday situations and one fixed date (a holiday, the start of school).
+        var chosen = Array(ordinary.shuffled(using: &rng).prefix(SceneFactory.itemsPerRound - 1))
+        if let holiday = fixed.shuffled(using: &rng).first { chosen.append(holiday) }
+        while chosen.count < SceneFactory.itemsPerRound { chosen.append(ordinary[chosen.count % ordinary.count]) }
+        chosen.shuffle(using: &rng)
+
+        let yearsAreSaid = context.tier >= 2 && context.limit >= 100
+        return chosen.map { (frame: Frame) -> SceneItem in
+            if !frame.fixed.isEmpty {
+                let options = frame.fixed.filter { $0.day <= limit }
+                let pick = options[Int.random(in: 0..<options.count, using: &rng)]
+                return item(frame: frame, day: pick.day, month: pick.month, year: nil)
+            }
+            let year: Int? = yearsAreSaid && frame.years != .none
+                ? Int.random(in: frame.years.range(thisYear: context.year, wide: context.tier >= 3), using: &rng)
+                : nil
+            let month = Int.random(in: 1...12, using: &rng)
+            // Without a year, 29 February is allowed: someone born on a leap day says it.
+            let top = min(daysIn(month: month, year: year ?? 2024), limit)
+            let day = SceneFactory.pick(from: Array(1...top), weight: context.weight, using: &rng)
+            return item(frame: frame, day: day, month: month, year: year)
+        }
+    }
+
+    static func item(frame: Frame, day: Int, month: Int, year: Int?) -> SceneItem {
+        let dayWords = "le " + LargeNumber.dayWords(day)
+        let monthWords = LargeNumber.months[month - 1]
+        var pieces = [dayWords, monthWords]
+        var chunks = [SceneChunk(text: String(format: "%02ld", day), words: dayWords),
+                      SceneChunk(text: String(format: "%02ld", month), words: monthWords)]
+        var answers = [String(format: "%02ld", day), String(format: "%02ld", month)]
+        var numbers: [Int?] = [day >= 10 ? day : nil, nil]
+        if let year {
+            let yearWords = LargeNumber.words(for: year)
+            pieces.append(yearWords)
+            chunks.append(SceneChunk(text: String(year), words: yearWords))
+            answers.append(String(year))
+            // The last two digits are said as a number from 0 to 99, so they feed the mastery chart.
+            numbers.append(year % 100 >= 10 ? year % 100 : nil)
+        }
+        let spoken = frame.french.replacingOccurrences(of: "{d}", with: pieces.joined(separator: " "))
+        return SceneItem(kind: .date, context: frame.context, spoken: spoken, answers: answers,
+                         chunks: chunks, numbers: numbers, layout: .date(year: year != nil),
+                         parts: SceneFactory.parts(frame: frame.french, marker: "{d}", pieces: pieces))
     }
 }

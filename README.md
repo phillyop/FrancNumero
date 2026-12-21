@@ -74,6 +74,7 @@ Every item is audio first. The words stay hidden until you answer.
 |-------|---------------|----------------|
 | **Au téléphone** | A number read in pairs: *zéro six, douze, trente-quatre, cinquante-six, soixante-dix-huit* | Five pair boxes |
 | **À la caisse** | A price: *douze euros cinquante*, *deux euros cinq*, *mille deux cents euros* | A till display: euros, a comma, two digits of centimes (no comma means whole euros) |
+| **Une date** | A date in a sentence: *le premier mars*, *le vingt-trois juillet deux mille trente et un* | A day box, the month tapped by name, and from Normal a year box |
 | **L'heure** | A time on the 24-hour clock: *quinze heures trente-cinq*, *une heure vingt et une*, *zéro heure quinze* | An hour box, an h, and a minute box (08 h 00 for *huit heures*) |
 
 - **Three speeds:** Lent, Normal, Rapide. Scoring 15 out of 20 on one opens the next.
@@ -82,7 +83,8 @@ Every item is audio first. The words stay hidden until you answer.
 - **Scoring:** a clean first-listen answer is 4 marks; partial credit counts (four pairs of five is 3 marks, right euros with wrong centimes is 2). Five items make a mark out of 20.
 - **A round counts as a page:** points, your run and the day's log. Pairs and prices from 10 to 99 feed your number mastery, and generated numbers are weighted toward the ones you know least.
 - **Gating:** scenes use only numbers you have unlocked. They open once 11 to 19 is unlocked. Rents and train fares (hundreds) wait until all of 0 to 100 is unlocked, then one appears in every round of prices.
-- **Not built yet:** dates, famous years, and "Mes vrais chiffres" (your own phone number and birthday).
+- **Dates:** Lent is day and month only. From Normal a year is added, once all of 0 to 100 is unlocked; Rapide uses a wider range of years. Fixed dates (14 juillet, Noël, la rentrée) appear once in a round.
+- **Not built yet:** famous years, and "Mes vrais chiffres" (your own phone number and birthday).
 
 Where to tune it: `SceneTier.Tuning` (the three speeds, and the speed and pauses of the two Pardons), `PhoneScene.frames`, `PriceScene.frames` and `TimeScene.frames` (the sentences), `PriceScene.centsPool` (which centimes appear), `SceneTier.passMark`.
 The French spelling of any number up to 10^18 is `Scenes/LargeNumber.swift`.

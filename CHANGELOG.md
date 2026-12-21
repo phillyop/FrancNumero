@@ -1,5 +1,10 @@
 # Changelog
 
+## Round 13: Une date
+
+- A fourth scene: hear a date in a sentence, write the day, tap the month by name, and from Normal add the year. Dates are always real (month lengths, leap years), days stay within what you've unlocked, and years need all of 0 to 100.
+- The day and the last two digits of the year feed your number chart.
+
 ## Round 12: fair first report cards
 
 - Weeks from before the bulletin existed are no longer graded (they had no Friday test or quests, so they scored 6/20 for a full week of pages). Grading starts with the week the bulletin first ran, and the old cards are cleared once.

@@ -61,7 +61,7 @@ struct ScenesView: View {
             Text("Bientôt")
                 .font(Typeface.hand(24, relativeTo: .title3))
                 .foregroundStyle(Palette.pen)
-            Text("Dates and famous years.")
+            Text("Famous years and your own numbers.")
                 .font(Typeface.serif(.callout).italic())
                 .foregroundStyle(Palette.inkMuted)
         }

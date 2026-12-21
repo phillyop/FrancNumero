@@ -2,12 +2,13 @@ import Foundation
 
 // MARK: - Scene kinds and speed levels
 
-/// One real-life situation. Phone numbers, prices and the clock exist so far; the others (dates, years)
-/// will be added as new cases, each with its own generator in `SceneFactory`.
+/// One real-life situation. Phone numbers, prices, the clock and dates exist so far; others (famous years,
+/// addresses) will be added as new cases, each with its own generator in `SceneFactory`.
 enum SceneKind: String, CaseIterable, Codable, Identifiable {
     case phone
     case price
     case time
+    case date
 
     var id: String { rawValue }
 
@@ -16,6 +17,7 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
         case .phone: return "Au téléphone"
         case .price: return "À la caisse"
         case .time: return "L’heure"
+        case .date: return "Une date"
         }
     }
 
@@ -24,6 +26,7 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
         case .phone: return "On the phone"
         case .price: return "At the till"
         case .time: return "Telling the time"
+        case .date: return "Dates"
         }
     }
 
@@ -33,6 +36,7 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
         case .phone: return "06 12 34 56 78"
         case .price: return "12,50 €"
         case .time: return "15 h 35"
+        case .date: return "14/12/2026"
         }
     }
 
@@ -44,6 +48,8 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
             return "The price comes inside a sentence, from a baguette to the rent. Write it down: euros, a comma, centimes."
         case .time:
             return "Times are said on the 24-hour clock, as on a station platform: quinze heures trente-cinq. Write the hour and the minutes."
+        case .date:
+            return "Dates come inside a sentence: le vingt-trois juillet. Write the day, tap the month, and later add the year."
         }
     }
 
@@ -52,6 +58,7 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
         case .phone: return "Écouter un numéro"
         case .price: return "Écouter un prix"
         case .time: return "Écouter l’heure"
+        case .date: return "Écouter une date"
         }
     }
 
@@ -61,6 +68,7 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
         case .phone: return 19
         case .price: return 19
         case .time: return 19
+        case .date: return 19
         }
     }
 
@@ -69,6 +77,7 @@ enum SceneKind: String, CaseIterable, Codable, Identifiable {
         case .phone: return "Opens once you’ve unlocked 11 to 19."
         case .price: return "Opens once you’ve unlocked 11 to 19."
         case .time: return "Opens once you’ve unlocked 11 to 19."
+        case .date: return "Opens once you’ve unlocked 11 to 19."
         }
     }
 }
@@ -148,6 +157,9 @@ struct PadState: Equatable {
         /// A price: euros (up to `maxEuros` digits), a comma, then exactly two digits of centimes.
         /// Typing no comma means no centimes (12 is 12,00).
         case price(maxEuros: Int)
+        /// A date: two digits of day, a month tapped from its name, and (when the year is said)
+        /// four digits of year. The month is stored as two digits, like "07".
+        case date(year: Bool)
     }
 
     let layout: Layout
@@ -159,6 +171,7 @@ struct PadState: Equatable {
         switch layout {
         case .slots(let lengths): entries = lengths.map { _ in "" }
         case .price: entries = ["", ""]
+        case .date(let year): entries = year ? ["", "", ""] : ["", ""]
         }
     }
 
@@ -174,6 +187,11 @@ struct PadState: Equatable {
         case .price:
             if !hasComma { return 0 }
             return entries[1].count < 2 ? 1 : nil
+        case .date(let year):
+            if entries[0].count < 2 { return 0 }
+            if entries[1].isEmpty { return 1 }
+            if year && entries[2].count < 4 { return 2 }
+            return nil
         }
     }
 
@@ -183,6 +201,8 @@ struct PadState: Equatable {
             return !lengths.isEmpty && activeSlot == nil
         case .price:
             return !entries[0].isEmpty && (!hasComma || entries[1].count == 2)
+        case .date(let year):
+            return entries[0].count == 2 && !entries[1].isEmpty && (!year || entries[2].count == 4)
         }
     }
 
@@ -191,6 +211,7 @@ struct PadState: Equatable {
         switch layout {
         case .slots: return entries
         case .price: return [entries[0], hasComma ? entries[1] : "00"]
+        case .date: return entries
         }
     }
 
@@ -212,7 +233,19 @@ struct PadState: Equatable {
             } else if entries[0].count < maxEuros, !(entries[0].isEmpty && value == 0) {
                 entries[0].append(String(value))
             }
+        case .date(let year):
+            if entries[0].count < 2 {
+                entries[0].append(String(value))
+            } else if year, entries[2].count < 4, !(entries[2].isEmpty && value == 0) {
+                entries[2].append(String(value))
+            }
         }
+    }
+
+    /// Taps a month (1 to 12). Tapping another one changes it.
+    mutating func selectMonth(_ month: Int) {
+        guard case .date = layout, (1...12).contains(month) else { return }
+        entries[1] = String(format: "%02ld", month)
     }
 
     mutating func comma() {
@@ -232,6 +265,9 @@ struct PadState: Equatable {
             } else if !entries[0].isEmpty {
                 entries[0].removeLast()
             }
+        case .date:
+            guard let slot = entries.indices.last(where: { !entries[$0].isEmpty }) else { return }
+            if slot == 1 { entries[1] = "" } else { entries[slot].removeLast() }
         }
     }
 }

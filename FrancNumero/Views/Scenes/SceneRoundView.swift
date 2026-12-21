@@ -48,7 +48,7 @@ struct SceneRoundView: View {
     private func start() {
         let records = store.data.records
         let limit = store.unlockedNumbers.last ?? 19
-        let context = SceneFactory.Context(limit: limit, weight: { Self.weight(records, $0) })
+        let context = SceneFactory.Context(limit: limit, weight: { Self.weight(records, $0) }, tier: request.tier)
         let items = SceneFactory.items(kind: request.kind, context: context)
         let fresh = SceneRound(kind: request.kind, tier: request.tier, items: items,
                                readAlong: request.tier == 1 && scenes.data.readAlong)
@@ -274,6 +274,8 @@ struct SceneRoundView: View {
             }
         case .price:
             PricePadView(item: item, pad: pad, answer: answer)
+        case .date:
+            DatePadView(item: item, pad: pad, answer: answer, onMonth: { pad.selectMonth($0) })
         }
     }
 

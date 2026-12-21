@@ -258,3 +258,116 @@ struct PricePadView: View {
         return "Typed \(pad.entries[0])\(cents) euros"
     }
 }
+
+/// The date pad: a day box, the month tapped from its name, and (when the year is said) a year box.
+struct DatePadView: View {
+    let item: SceneItem
+    let pad: PadState
+    let answer: SceneGrade?
+    var onMonth: (Int) -> Void
+
+    private var hasYear: Bool { pad.entries.count > 2 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .bottom, spacing: 8) {
+                labelled("jour", box(0, width: 72))
+                labelled("mois", monthBox)
+                if hasYear { labelled("année", box(2, width: 120)) }
+            }
+            if answer == nil {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
+                    ForEach(1...12, id: \.self) { month in
+                        let selected = pad.entries[1] == String(format: "%02ld", month)
+                        Button {
+                            onMonth(month)
+                        } label: {
+                            Text(LargeNumber.months[month - 1])
+                                .font(Typeface.serif(.callout, weight: selected ? .bold : .regular))
+                                .foregroundStyle(selected ? Palette.paper : Palette.ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .background(selected ? Palette.ink : Palette.surface,
+                                            in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .strokeBorder(Palette.ink.opacity(0.3), lineWidth: 1))
+                        }
+                        .accessibilityLabel(LargeNumber.months[month - 1])
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+            }
+            if let answer, !answer.isCorrect {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("It was")
+                        .font(Typeface.ui(.footnote, weight: .semibold))
+                        .foregroundStyle(Palette.inkMuted)
+                    Text(correctText)
+                        .font(Typeface.numeral(26, relativeTo: .title2))
+                        .foregroundStyle(Palette.pen)
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var correctText: String {
+        let month = Int(item.answers[1]).map { LargeNumber.months[$0 - 1] } ?? item.answers[1]
+        return ([item.answers[0], month] + item.answers.dropFirst(2)).joined(separator: " ")
+    }
+
+    private func labelled<V: View>(_ title: String, _ content: V) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(Typeface.ui(.caption2, weight: .semibold))
+                .foregroundStyle(Palette.inkMuted)
+            content
+        }
+    }
+
+    private func typed(_ slot: Int) -> String {
+        pad.entries.indices.contains(slot) ? pad.entries[slot] : ""
+    }
+
+    private func border(_ slot: Int) -> (color: Color, width: CGFloat, wrong: Bool) {
+        let isActive = answer == nil && pad.activeSlot == slot
+        let wrong = answer.map { $0.slotOK.indices.contains(slot) && !$0.slotOK[slot] } ?? false
+        let right = answer.map { $0.slotOK.indices.contains(slot) && $0.slotOK[slot] } ?? false
+        let color: Color = wrong ? Palette.pen : (right ? Palette.leaf : Palette.ink.opacity(isActive ? 0.9 : 0.3))
+        return (color, isActive || answer != nil ? 2 : 1.5, wrong)
+    }
+
+    private func box(_ slot: Int, width: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        let style = border(slot)
+        return Text(typed(slot).isEmpty ? " " : typed(slot))
+            .font(Typeface.numeral(36, relativeTo: .largeTitle))
+            .foregroundStyle(style.wrong ? Palette.pen : Palette.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(width: width, height: 64)
+            .background(Palette.surface, in: shape)
+            .overlay(shape.strokeBorder(style.color, lineWidth: style.width))
+            .accessibilityLabel(slot == 0 ? "Day" : "Year")
+            .accessibilityValue(typed(slot).isEmpty ? "empty" : typed(slot))
+    }
+
+    private var monthBox: some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        let style = border(1)
+        let name = Int(typed(1)).map { LargeNumber.months[$0 - 1] } ?? " "
+        return Text(name)
+            .font(Typeface.serif(.title3))
+            .foregroundStyle(style.wrong ? Palette.pen : Palette.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background(Palette.surface, in: shape)
+            .overlay(shape.strokeBorder(style.color, lineWidth: style.width))
+            .accessibilityLabel("Month")
+            .accessibilityValue(name == " " ? "not chosen" : name)
+    }
+}
