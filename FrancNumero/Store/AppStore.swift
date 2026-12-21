@@ -82,6 +82,7 @@ final class AppStore: ObservableObject {
         data = Self.load()
         todayKey = DayKey.key(for: Date())
         closeWeeks()
+        startClasses()
     }
 
     // MARK: Persistence
@@ -122,6 +123,43 @@ final class AppStore: ObservableObject {
             refreshWidgets()
         }
         closeWeeks()
+        startClasses()
+    }
+
+    // MARK: Classes and exams
+
+    var chapterCleared: [Bool] {
+        Curriculum.chapters.map { Curriculum.isCleared($0, records: data.records) }
+    }
+
+    var classStanding: ClassStanding {
+        ClassRules.standing(chapterCleared: chapterCleared, exams: data.exams)
+    }
+
+    func examEligibility(_ exam: ExamID, scenes: SceneData) -> ExamEligibility {
+        ClassRules.eligibility(for: exam, chapterCleared: chapterCleared, exams: data.exams, scenes: scenes)
+    }
+
+    /// Saves an exam sitting and says how it went.
+    func recordExam(_ exam: ExamID, grade: Int) -> ExamOutcome {
+        var results = data.exams
+        let outcome = ClassRules.record(&results, exam: exam, grade: grade, day: todayKey)
+        mutate { $0.exams = results }
+        return outcome
+    }
+
+    /// Runs once per profile, when classes first appear. A learner who had already cleared every
+    /// chapter is credited with the entrance exam.
+    func startClasses() {
+        guard data.hasOnboarded, data.classesStarted == nil else { return }
+        let cleared = chapterCleared
+        let day = todayKey
+        var results = data.exams
+        ClassRules.creditExistingLearner(chapterCleared: cleared, exams: &results)
+        mutate { d in
+            d.exams = results
+            d.classesStarted = day
+        }
     }
 
     /// Writes the report card for every finished week that doesn't have one. It waits while a

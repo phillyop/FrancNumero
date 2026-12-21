@@ -51,7 +51,7 @@ How it behaves:
 Code: `Models/Quests.swift` (the rules, the daily pick, the log), the hooks in `Store/AppStore.swift`, and
 `Views/Home/QuestCard.swift`. The numbers to tune (reward, marks needed, the listening target) are in `QuestRules`.
 
-## 3. Le bulletin (next)
+## 3. Le bulletin (built)
 
 A grade out of 20 for each week, Monday to Sunday, with a teacher's remark, kept in the Cahier.
 
@@ -66,17 +66,32 @@ a streak freeze counts as present.
 
 ## 4. Les classes
 
-You move up by passing a class exam, not just by collecting points. Failing an exam means gently repeating the class
-(*redoublement*). You never lose progress.
+Your class shows what you can do, not how long you have played. Points stay as a lifetime total of *bons points*, but they
+no longer decide your class.
 
-| Stage | Classes | Content | Ends with |
-|-------|---------|---------|-----------|
-| Primaire | CP to CM2 | The 0 to 100 trainer (what exists today) | |
-| Collège | 6e to 3e | Real-life scenes: phone numbers, prices, time, dates | A brevet exam |
-| Lycée | 2nde to Terminale | Big numbers, ordinals, and maths said aloud: fractions, decimals, percentages, simple arithmetic | A baccalauréat exam |
+| Stage | Classes | How you move up |
+|-------|---------|-----------------|
+| Primaire | CP to CM2 | Clear a chapter on the Tableau: 0 to 10 takes CP to CE1, 11 to 19 CE1 to CE2, 20 to 39 CE2 to CM1, 40 to 69 CM1 to CM2. CM2 is the big year, 70 to 100, and ends with an entrance exam for 6e. |
+| Collège | 6e to 3e | Each class is one scene: 6e Au téléphone, 5e À la caisse, 4e L'heure, 3e Une date. You pass a class by sitting its exam: two rounds of that scene, one at Normal and one at Rapide. The exam of 3e is the **brevet**, one round of each of the four scenes. |
+| Lycée | 2nde to Terminale | Later, once the content exists (big numbers and maths said aloud), ending with a baccalauréat exam. Nobody is sent here before it is built. |
 
-Still to decide: how today's points-based levels map onto the new classes, since they were not earned through a
-curriculum. The maths phrasing (*au carré*, *trois quarts*, and so on) needs a native French speaker to check it.
+**Exams**
+
+- **Sitting one:** you need the earlier exam passed and the scene passed at Normal (15 out of 20). The entrance exam needs every
+  chapter cleared.
+- **Pass mark:** 10 out of 20. The ceiling is high: **mentions** Passable (10 to 11), Assez bien (12 to 13), Bien (14 to 15) and
+  Très bien (16 or more).
+- **Beat your score:** a passed exam can be sat again at any time, with new questions, to raise your mention. Only the best is kept.
+- **Failing is a *rattrapage*, not a repeated class:** you get a short revision page built from the numbers you missed, then you
+  can try again straight away or another day. Failing never costs your run, points or class, and there are no demotions.
+
+**Existing learners.** Anyone who had already cleared every chapter when classes arrived is credited with the entrance exam
+and starts in 6e, then can sit the Collège exams one after another to find their real class. Their points become a
+*Fondateur* gommette and a lifetime total.
+
+**After the brevet.** Until Lycée exists, a repeatable "bac blanc" high-score round keeps the top learners playing.
+
+**Still needs a native French speaker:** the maths phrasing (*au carré*, *trois quarts*, and so on).
 
 ## 5. La classe
 
@@ -104,12 +119,13 @@ Learners ranked by weekly grade, in a class of about 20 at a similar level.
 4. The weekly bulletin.
 5. The Date scene (the brevet needs it). **Done.**
 6. Real classes with exams, starting with Collège.
+   - 6a. The class and exam rules, saved results and credit for existing learners. **Done** (no screens yet).
+   - 6b. The exam screens, the class in the Cahier, the rattrapage page and the bac blanc.
 7. The virtual class.
 8. A real class, only if the rest proves itself.
 
 ## Decisions waiting
 
 - The bulletin's weights and the weekly test format.
-- How existing levels map onto classes.
 - Whether the Lycée maths content is worth the work before dates and years are done.
 - Whether a real class is ever wanted.

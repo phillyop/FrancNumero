@@ -2009,3 +2009,154 @@ final class DatePadTests: XCTestCase {
         XCTAssertEqual(grade?.slotOK, [true, true, true])
     }
 }
+
+final class ClassRulesTests: XCTestCase {
+    private func passed(_ exams: ExamID...) -> [String: ExamResult] {
+        Dictionary(uniqueKeysWithValues: exams.map { ($0.rawValue, ExamResult(best: 12, sittings: 1, passedOn: "2026-12-20")) })
+    }
+
+    private func scenesPassedAtNormal(_ kinds: [SceneKind]) -> SceneData {
+        var scenes = SceneData()
+        for kind in kinds {
+            _ = scenes.record(kind: kind, tier: 1, grade: 16, day: "2026-12-20")
+            _ = scenes.record(kind: kind, tier: 2, grade: 16, day: "2026-12-20")
+        }
+        return scenes
+    }
+
+    func testMentionsFollowTheFrenchBands() {
+        XCTAssertNil(Mention.forGrade(9))
+        XCTAssertEqual(Mention.forGrade(10), .passable)
+        XCTAssertEqual(Mention.forGrade(12), .assezBien)
+        XCTAssertEqual(Mention.forGrade(15), .bien)
+        XCTAssertEqual(Mention.forGrade(16), .tresBien)
+        XCTAssertTrue(Mention.bien > Mention.assezBien)
+    }
+
+    func testPrimaireClassesFollowChaptersClearedInARow() {
+        func cls(_ cleared: [Bool]) -> SchoolClass? { ClassRules.standing(chapterCleared: cleared, exams: [:]).current }
+        XCTAssertEqual(cls([false, false, false, false, false, false, false]), .cp)
+        XCTAssertEqual(cls([true, false, false, false, false, false, false]), .ce1)
+        XCTAssertEqual(cls([true, true, false, false, false, false, false]), .ce2)
+        XCTAssertEqual(cls([true, true, true, false, false, false, false]), .cm1)
+        XCTAssertEqual(cls([true, true, true, true, false, false, false]), .cm2)
+        XCTAssertEqual(cls([false, true, true, true, true, true, true]), .cp)   // a gap doesn't skip a class
+        let cm2 = ClassRules.standing(chapterCleared: [true, true, true, true, false, false, false], exams: [:])
+        XCTAssertEqual(cm2.nextExam, .entree)
+    }
+
+    func testTheEntranceExamNeedsEveryChapter() {
+        let none = SceneData()
+        XCTAssertEqual(ClassRules.eligibility(for: .entree, chapterCleared: [true, true, true, true, true, true, false],
+                                              exams: [:], scenes: none),
+                       .notYet("Clear every chapter on the Tableau first, up to 90 to 100."))
+        XCTAssertEqual(ClassRules.eligibility(for: .entree, chapterCleared: Array(repeating: true, count: 7),
+                                              exams: [:], scenes: none), .ready)
+    }
+
+    func testCollegeClassesFollowPassedExamsInOrder() {
+        let all = Array(repeating: true, count: 7)
+        func standing(_ exams: [String: ExamResult]) -> ClassStanding { ClassRules.standing(chapterCleared: all, exams: exams) }
+        XCTAssertEqual(standing(passed(.entree)).current, .sixieme)
+        XCTAssertEqual(standing(passed(.entree, .sixieme)).current, .cinquieme)
+        XCTAssertEqual(standing(passed(.entree, .sixieme, .cinquieme)).current, .quatrieme)
+        XCTAssertEqual(standing(passed(.entree, .sixieme, .cinquieme, .quatrieme)).current, .troisieme)
+        XCTAssertEqual(standing(passed(.entree, .sixieme, .cinquieme, .quatrieme)).nextExam, .brevet)
+        let done = standing(passed(.entree, .sixieme, .cinquieme, .quatrieme, .brevet))
+        XCTAssertTrue(done.graduated)
+        XCTAssertNil(done.current)
+        // An exam passed out of order does not skip a class.
+        XCTAssertEqual(standing(passed(.entree, .cinquieme)).current, .sixieme)
+    }
+
+    func testASceneExamNeedsTheEarlierExamAndTheSceneAtNormal() {
+        let cleared = Array(repeating: true, count: 7)
+        let notYet = ClassRules.eligibility(for: .sixieme, chapterCleared: cleared, exams: passed(.entree),
+                                            scenes: SceneData())
+        XCTAssertEqual(notYet, .notYet("Pass Au téléphone at Normal first (15 out of 20)."))
+        XCTAssertEqual(ClassRules.eligibility(for: .sixieme, chapterCleared: cleared, exams: [:],
+                                              scenes: scenesPassedAtNormal([.phone])),
+                       .notYet("Pass the entrance exam for 6e first."))
+        XCTAssertEqual(ClassRules.eligibility(for: .sixieme, chapterCleared: cleared, exams: passed(.entree),
+                                              scenes: scenesPassedAtNormal([.phone])), .ready)
+    }
+
+    func testTheBrevetNeedsAllFourScenes() {
+        let cleared = Array(repeating: true, count: 7)
+        let exams = passed(.entree, .sixieme, .cinquieme, .quatrieme)
+        XCTAssertEqual(ExamID.brevet.plan, .rounds([
+            ExamID.SceneRoundPlan(kind: .phone, tier: 2), ExamID.SceneRoundPlan(kind: .price, tier: 3),
+            ExamID.SceneRoundPlan(kind: .time, tier: 2), ExamID.SceneRoundPlan(kind: .date, tier: 3)]))
+        XCTAssertEqual(ClassRules.eligibility(for: .brevet, chapterCleared: cleared, exams: exams,
+                                              scenes: scenesPassedAtNormal([.phone, .price, .time])),
+                       .notYet("Pass Une date at Normal first (15 out of 20)."))
+        XCTAssertEqual(ClassRules.eligibility(for: .brevet, chapterCleared: cleared, exams: exams,
+                                              scenes: scenesPassedAtNormal([.phone, .price, .time, .date])), .ready)
+    }
+
+    func testMarkingAnExam() {
+        XCTAssertEqual(ClassRules.grade(roundMarks: [14, 17]), 16)
+        XCTAssertEqual(ClassRules.grade(roundMarks: [10, 11]), 11)
+        XCTAssertEqual(ClassRules.grade(roundMarks: []), 0)
+        XCTAssertEqual(ClassRules.grade(correct: 7, total: 10), 14)
+        XCTAssertEqual(ClassRules.grade(correct: 10, total: 10), 20)
+    }
+
+    func testAFailedSittingLosesNothingAndABetterOneRaisesTheMention() {
+        var results: [String: ExamResult] = [:]
+        let fail = ClassRules.record(&results, exam: .sixieme, grade: 8, day: "2026-12-20")
+        XCTAssertFalse(fail.passed)
+        XCTAssertNil(fail.mention)
+        XCTAssertNil(results["6e"]?.passedOn)
+
+        let first = ClassRules.record(&results, exam: .sixieme, grade: 11, day: "2026-12-21")
+        XCTAssertTrue(first.firstPass)
+        XCTAssertEqual(first.mention, .passable)
+        XCTAssertTrue(first.improvedMention)
+
+        let better = ClassRules.record(&results, exam: .sixieme, grade: 15, day: "2026-12-22")
+        XCTAssertFalse(better.firstPass)
+        XCTAssertTrue(better.improvedMention)
+
+        let worse = ClassRules.record(&results, exam: .sixieme, grade: 5, day: "2026-12-23")
+        XCTAssertFalse(worse.passed)
+        XCTAssertFalse(worse.improvedMention)
+        XCTAssertEqual(results["6e"]?.best, 15)
+        XCTAssertEqual(results["6e"]?.sittings, 4)
+        XCTAssertEqual(results["6e"]?.passedOn, "2026-12-21")     // a later failure never undoes a pass
+        XCTAssertEqual(results["6e"]?.mention, .bien)
+    }
+
+    func testRevisionNumbersAreTheMissedOnesOnceEach() {
+        XCTAssertEqual(ClassRules.revisionNumbers(missed: [71, 16, 71, 97, 16]), [71, 16, 97])
+        XCTAssertEqual(ClassRules.revisionNumbers(missed: Array(1...20)).count, 8)
+        XCTAssertEqual(ClassRules.revisionNumbers(missed: []), [])
+    }
+
+    func testOnlyLearnersWhoHadClearedEverythingAreCredited() {
+        var existing: [String: ExamResult] = [:]
+        XCTAssertTrue(ClassRules.creditExistingLearner(chapterCleared: Array(repeating: true, count: 7), exams: &existing))
+        XCTAssertEqual(existing["entree"]?.credit, true)
+        XCTAssertEqual(ClassRules.standing(chapterCleared: Array(repeating: true, count: 7), exams: existing).current, .sixieme)
+
+        var partway: [String: ExamResult] = [:]
+        XCTAssertFalse(ClassRules.creditExistingLearner(chapterCleared: [true, true, true, true, true, true, false], exams: &partway))
+        XCTAssertTrue(partway.isEmpty)
+
+        var already = passed(.entree)
+        XCTAssertFalse(ClassRules.creditExistingLearner(chapterCleared: Array(repeating: true, count: 7), exams: &already))
+    }
+
+    func testExamResultsSurviveSavingAndOldProfilesHaveNone() throws {
+        var profile = AppData()
+        profile.exams = passed(.entree)
+        profile.classesStarted = "2026-12-21"
+        let back = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(profile))
+        XCTAssertEqual(back, profile)
+        let old = try JSONDecoder().decode(AppData.self, from: Data(#"{"points": 1}"#.utf8))
+        XCTAssertEqual(old.exams, [:])
+        XCTAssertNil(old.classesStarted)
+        let damaged = try JSONDecoder().decode(AppData.self, from: Data(#"{"points": 1, "exams": 5}"#.utf8))
+        XCTAssertEqual(damaged.points, 1)
+    }
+}

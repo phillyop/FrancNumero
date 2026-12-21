@@ -46,13 +46,16 @@ struct AppData: Codable, Equatable {
     var weeklyTests: [String: Int] = [:]
     /// The Monday of the first week that gets a report card. Nil until the first one is due.
     var bulletinsFrom: String?
+    /// Exam results, by exam id, and the day classes first ran for this profile.
+    var exams: [String: ExamResult] = [:]
+    var classesStarted: String?
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
         case version, hasOnboarded, points, records, unlockedCount, streak
         case completedDays, excusedDays, sessions, gommettes, tornDay, tornCount
-        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay, quests, bulletins, weeklyTests, bulletinsFrom
+        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay, quests, bulletins, weeklyTests, bulletinsFrom, exams, classesStarted
     }
 
     init(from decoder: Decoder) throws {
@@ -81,6 +84,8 @@ struct AppData: Codable, Equatable {
         bulletins = (try? c.decodeIfPresent([Bulletin].self, forKey: .bulletins)) ?? []
         weeklyTests = (try? c.decodeIfPresent([String: Int].self, forKey: .weeklyTests)) ?? [:]
         bulletinsFrom = try? c.decodeIfPresent(String.self, forKey: .bulletinsFrom)
+        exams = (try? c.decodeIfPresent([String: ExamResult].self, forKey: .exams)) ?? [:]
+        classesStarted = try? c.decodeIfPresent(String.self, forKey: .classesStarted)
 
         // Keep the invariants the rest of the app relies on.
         if records.count < 101 {

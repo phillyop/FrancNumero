@@ -1,5 +1,11 @@
 # Changelog
 
+## Round 14: classes and exams (rules only)
+
+- Your class now follows what you can do: chapters cleared in primaire, then an entrance exam and one exam per collège class (the 3e exam is the brevet). Passing is 10 out of 20, with mentions up to Très bien.
+- A failed exam never costs progress and can be retaken after a revision page; a passed exam can be re-sat to raise its mention. Learners who had already cleared every chapter are credited with the entrance exam.
+- No screens yet: the Cahier still shows the points level until the exam screens arrive.
+
 ## Round 13: Une date
 
 - A fourth scene: hear a date in a sentence, write the day, tap the month by name, and from Normal add the year. Dates are always real (month lengths, leap years), days stay within what you've unlocked, and years need all of 0 to 100.
