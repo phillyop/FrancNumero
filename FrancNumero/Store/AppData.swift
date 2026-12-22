@@ -49,13 +49,14 @@ struct AppData: Codable, Equatable {
     /// Exam results, by exam id, and the day classes first ran for this profile.
     var exams: [String: ExamResult] = [:]
     var classesStarted: String?
+    var bacBlanc = BacBlanc()
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
         case version, hasOnboarded, points, records, unlockedCount, streak
         case completedDays, excusedDays, sessions, gommettes, tornDay, tornCount
-        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay, quests, bulletins, weeklyTests, bulletinsFrom, exams, classesStarted
+        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay, quests, bulletins, weeklyTests, bulletinsFrom, exams, classesStarted, bacBlanc
     }
 
     init(from decoder: Decoder) throws {
@@ -86,6 +87,7 @@ struct AppData: Codable, Equatable {
         bulletinsFrom = try? c.decodeIfPresent(String.self, forKey: .bulletinsFrom)
         exams = (try? c.decodeIfPresent([String: ExamResult].self, forKey: .exams)) ?? [:]
         classesStarted = try? c.decodeIfPresent(String.self, forKey: .classesStarted)
+        bacBlanc = (try? c.decodeIfPresent(BacBlanc.self, forKey: .bacBlanc)) ?? BacBlanc()
 
         // Keep the invariants the rest of the app relies on.
         if records.count < 101 {

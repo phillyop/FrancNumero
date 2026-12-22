@@ -69,7 +69,10 @@ enum Gommettes {
             GommetteDef(id: "run30", title: "Un mois", detail: "30 days in a row.", symbol: "crown.fill", tint: .yellow),
             GommetteDef(id: "perfect", title: "Vingt sur vingt", detail: "Score 20 out of 20.", symbol: "checkmark.seal.fill", tint: .red),
             GommetteDef(id: "rebond", title: "Rebond", detail: "Finish a page after tearing one.", symbol: "arrow.uturn.up", tint: .orange),
-            GommetteDef(id: "cent", title: "Cent pour cent", detail: "Get every number to solid or better.", symbol: "percent", tint: .violet)
+            GommetteDef(id: "cent", title: "Cent pour cent", detail: "Get every number to solid or better.", symbol: "percent", tint: .violet),
+            GommetteDef(id: "tresbien", title: "Très bien", detail: "Score 16 or more on an exam.", symbol: "rosette", tint: .yellow),
+            GommetteDef(id: "brevet", title: "Brevet", detail: "Pass the brevet.", symbol: "graduationcap.fill", tint: .green),
+            GommetteDef(id: "fondateur", title: "Fondateur", detail: "You were here before the classes began.", symbol: "building.columns.fill", tint: .red)
         ]
         let tints: [GommetteTint] = [.blue, .green, .yellow, .orange, .red, .violet, .blue]
         for chapter in Curriculum.chapters {

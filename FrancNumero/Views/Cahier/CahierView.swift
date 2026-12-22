@@ -91,6 +91,7 @@ struct CahierView: View {
             ForEach(ExamID.allCases.filter { store.data.exams[$0.rawValue]?.isPassed ?? false }, id: \.self) { exam in
                 passedRow(exam)
             }
+            if standing.graduated { bacBlancRow }
         }
         .fullScreenCover(item: $examRequest) { request in
             ExamFlowView(request: request)
@@ -100,7 +101,7 @@ struct CahierView: View {
     }
 
     private func classCaption(_ standing: ClassStanding, cleared: Int, total: Int, passed: Int) -> String {
-        let points = "\(store.data.points) bons points."
+        let points = "\(store.data.points.formatted()) bons points."
         if standing.graduated { return "Brevet passed. \(points)" }
         if standing.current?.stage == .college { return "\(passed) of 4 exams passed. \(points)" }
         return "\(cleared) of \(total) chapters cleared on the Tableau. \(points)"
@@ -146,6 +147,25 @@ struct CahierView: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private var bacBlancRow: some View {
+        let record = store.data.bacBlanc
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Bac blanc")
+                .font(Typeface.serif(.body, weight: .semibold))
+                .foregroundStyle(Palette.ink)
+            Text(record.sittings == 0
+                 ? "No class to win here, just a score to beat. Four rounds, all at Rapide."
+                 : "Your best: \(record.best) out of 20 in \(record.sittings) \(record.sittings == 1 ? "sitting" : "sittings"). Beat it.")
+                .font(Typeface.ui(.footnote))
+                .foregroundStyle(Palette.inkMuted)
+            Button { examRequest = ExamRequest(exam: .brevet, bacBlanc: true) } label: {
+                Text(record.sittings == 0 ? "Passer le bac blanc" : "Encore un bac blanc")
+            }
+            .buttonStyle(InkButtonStyle(kind: .secondary))
+        }
+        .padding(.top, 4)
     }
 
     private func startExam(_ exam: ExamID) {
@@ -430,7 +450,7 @@ struct CahierView: View {
     private var upcoming: [(title: String, detail: String)] {
         [
             ("Years", "Famous years like 1789 and 2026, said the French way."),
-            ("The school year", "Classes from CP to Terminale, and a class to compete in.")
+            ("Lycée and the class", "2nde to Terminale, and a class to compete in.")
         ]
     }
 }

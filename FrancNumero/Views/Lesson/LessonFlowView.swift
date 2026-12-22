@@ -49,6 +49,7 @@ struct LessonFlowView: View {
             case .examResult:
                 if let examOutcome {
                     ExamResultView(exam: .entree, outcome: examOutcome, standing: store.classStanding,
+                                   best: store.data.exams[ExamID.entree.rawValue]?.best ?? 0,
                                    canRevise: !examMissed.isEmpty,
                                    onRevise: { reopen(LessonRequest(forced: ClassRules.revisionNumbers(missed: examMissed))) },
                                    onRetry: { reopen(LessonRequest(entranceExam: true)) },

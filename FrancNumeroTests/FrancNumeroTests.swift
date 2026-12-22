@@ -2193,3 +2193,58 @@ final class ExamScreensRulesTests: XCTestCase {
         XCTAssertEqual(SchoolClass.sixieme.fullName, "Sixième")
     }
 }
+
+final class BacBlancAndStickersTests: XCTestCase {
+    func testABetterSittingIsMarkedAsANewBest() {
+        var results: [String: ExamResult] = [:]
+        XCTAssertTrue(ClassRules.record(&results, exam: .sixieme, grade: 11, day: "2026-12-22").newBest)
+        XCTAssertFalse(ClassRules.record(&results, exam: .sixieme, grade: 11, day: "2026-12-23").newBest)
+        XCTAssertFalse(ClassRules.record(&results, exam: .sixieme, grade: 9, day: "2026-12-23").newBest)
+        let better = ClassRules.record(&results, exam: .sixieme, grade: 13, day: "2026-12-24")
+        XCTAssertTrue(better.newBest)
+        XCTAssertTrue(better.improvedMention)
+    }
+
+    func testTheBacBlancKeepsOnlyTheBestScore() {
+        XCTAssertEqual(ClassRules.bacBlancRounds.count, 4)
+        XCTAssertTrue(ClassRules.bacBlancRounds.allSatisfy { $0.tier == 3 })
+        XCTAssertEqual(Set(ClassRules.bacBlancRounds.map { $0.kind }), Set(SceneKind.allCases))
+        var record = BacBlanc()
+        let first = ClassRules.recordBacBlanc(&record, grade: 14)
+        XCTAssertTrue(first.newBest)
+        XCTAssertEqual(record, BacBlanc(best: 14, sittings: 1))
+        let lower = ClassRules.recordBacBlanc(&record, grade: 12)
+        XCTAssertFalse(lower.newBest)
+        XCTAssertEqual(record, BacBlanc(best: 14, sittings: 2))
+        let higher = ClassRules.recordBacBlanc(&record, grade: 17)
+        XCTAssertTrue(higher.newBest)
+        XCTAssertTrue(higher.improvedMention)
+        XCTAssertEqual(record.best, 17)
+    }
+
+    func testStickersForATresBienAndTheBrevet() {
+        var results: [String: ExamResult] = [:]
+        let great = ClassRules.record(&results, exam: .sixieme, grade: 17, day: "2026-12-22")
+        XCTAssertEqual(ClassRules.gommettes(earnedBy: great, exam: .sixieme), ["tresbien"])
+        let brevet = ClassRules.record(&results, exam: .brevet, grade: 11, day: "2026-12-22")
+        XCTAssertEqual(ClassRules.gommettes(earnedBy: brevet, exam: .brevet), ["brevet"])
+        let again = ClassRules.record(&results, exam: .brevet, grade: 12, day: "2026-12-23")
+        XCTAssertEqual(ClassRules.gommettes(earnedBy: again, exam: .brevet), [])
+        let failed = ClassRules.record(&results, exam: .cinquieme, grade: 7, day: "2026-12-23")
+        XCTAssertEqual(ClassRules.gommettes(earnedBy: failed, exam: .cinquieme), [])
+    }
+
+    func testTheNewStickersExistOnce() {
+        let ids = Gommettes.all.map { $0.id }
+        XCTAssertEqual(Set(ids).count, ids.count)
+        for id in ["tresbien", "brevet", "fondateur"] { XCTAssertNotNil(Gommettes.def(for: id), id) }
+    }
+
+    func testTheBacBlancSurvivesSavingAndOldProfilesStartEmpty() throws {
+        var profile = AppData()
+        profile.bacBlanc = BacBlanc(best: 15, sittings: 3)
+        let back = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(profile))
+        XCTAssertEqual(back.bacBlanc, BacBlanc(best: 15, sittings: 3))
+        XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: Data(#"{"points": 1}"#.utf8)).bacBlanc, BacBlanc())
+    }
+}

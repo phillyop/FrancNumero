@@ -2,7 +2,9 @@ import SwiftUI
 
 struct ExamRequest: Identifiable {
     let id = UUID()
+    /// For a bac blanc this is only a placeholder; the rounds come from `ClassRules.bacBlancRounds`.
     let exam: ExamID
+    var bacBlanc = false
 }
 
 /// A scene exam: its rounds one after another, then the mark. (The entrance exam is a page of
@@ -22,8 +24,13 @@ struct ExamFlowView: View {
     @State private var outcome: ExamOutcome?
 
     private var rounds: [ExamID.SceneRoundPlan] {
+        if request.bacBlanc { return ClassRules.bacBlancRounds }
         if case .rounds(let plan) = request.exam.plan { return plan }
         return []
+    }
+
+    private var bestScore: Int {
+        request.bacBlanc ? store.data.bacBlanc.best : (store.data.exams[request.exam.rawValue]?.best ?? 0)
     }
 
     var body: some View {
@@ -39,6 +46,7 @@ struct ExamFlowView: View {
             case .result:
                 if let outcome {
                     ExamResultView(exam: request.exam, outcome: outcome, standing: store.classStanding,
+                                   best: bestScore, practice: request.bacBlanc,
                                    canRevise: !missed.isEmpty,
                                    onRevise: { revise() }, onRetry: { retry() }, onClose: { dismiss() })
                 }
@@ -52,14 +60,16 @@ struct ExamFlowView: View {
             Text("Examen")
                 .font(Typeface.hand(46, relativeTo: .largeTitle))
                 .foregroundStyle(Palette.pen)
-            Text(request.exam.title.prefix(1).uppercased() + request.exam.title.dropFirst())
+            Text(request.bacBlanc ? "Bac blanc" : request.exam.title.prefix(1).uppercased() + request.exam.title.dropFirst())
                 .font(Typeface.serif(.title2, weight: .semibold))
                 .foregroundStyle(Palette.ink)
             Text(blurb)
                 .font(Typeface.serif(.body))
                 .foregroundStyle(Palette.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Pass mark 10 out of 20. Mentions go up to Très bien. Fail and nothing is lost: you revise and try again, and a passed exam can be sat again to raise your mention.")
+            Text(request.bacBlanc
+                 ? "A practice for the top of the class: no class to win, just a score to beat. Only your best is kept, and you can sit it as often as you like."
+                 : "Pass mark 10 out of 20. Mentions go up to Très bien. Fail and nothing is lost: you revise and try again, and a passed exam can be sat again to raise your mention.")
                 .font(Typeface.ui(.footnote))
                 .foregroundStyle(Palette.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -85,6 +95,9 @@ struct ExamFlowView: View {
     }
 
     private var blurb: String {
+        if request.bacBlanc {
+            return "One round of each scene, all at Rapide. The marks are averaged."
+        }
         if request.exam == .brevet {
             return "One round of each scene: the phone, the till, the clock and the date. The marks are averaged."
         }
@@ -98,7 +111,8 @@ struct ExamFlowView: View {
         if index + 1 < rounds.count {
             stage = .round(index + 1)
         } else {
-            outcome = store.recordExam(request.exam, grade: ClassRules.grade(roundMarks: marks))
+            let grade = ClassRules.grade(roundMarks: marks)
+            outcome = request.bacBlanc ? store.recordBacBlanc(grade: grade) : store.recordExam(request.exam, grade: grade)
             stage = .result
         }
     }
@@ -125,21 +139,30 @@ struct ExamResultView: View {
     let outcome: ExamOutcome
     /// Where the learner stands after this sitting.
     let standing: ClassStanding
+    /// The best grade so far for this exam, this sitting included.
+    let best: Int
+    /// A bac blanc: no class at stake, just a score to beat.
+    var practice = false
     let canRevise: Bool
     var onRevise: () -> Void
     var onRetry: () -> Void
     var onClose: () -> Void
 
     private var headline: (french: String, english: String) {
+        if practice {
+            return outcome.newBest
+                ? ("Nouveau record !", "A new best for the bac blanc.")
+                : ("Bac blanc terminé.", "Your best is \(best) out of 20. Beat it.")
+        }
         if outcome.passed {
             if outcome.firstPass {
                 if exam == .brevet { return ("Brevet obtenu !", "You have passed the brevet.") }
                 let next = standing.current?.rawValue ?? "the next class"
                 return ("Admis !", "You’ve passed. Welcome to \(next).")
             }
-            return outcome.improvedMention
-                ? ("Mention améliorée !", "A higher mention than before.")
-                : ("Reçu.", "Passed again. Your best mention stays.")
+            if outcome.improvedMention { return ("Mention améliorée !", "A higher mention than before.") }
+            if outcome.newBest { return ("Nouveau record !", "Your best mark for this exam, \(best) out of 20.") }
+            return ("Reçu.", "Passed again. Your best stays at \(best) out of 20.")
         }
         return ("Rattrapage.", "Not this time. Revise, then try again. Nothing is lost.")
     }
@@ -164,10 +187,17 @@ struct ExamResultView: View {
                             .foregroundStyle(Palette.inkMuted)
                     }
 
-                    if let mention = outcome.mention {
-                        Text("Mention \(mention.title)")
-                            .font(Typeface.serif(.title3, weight: .semibold))
-                            .foregroundStyle(Palette.ink)
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let mention = outcome.mention {
+                            Text("Mention \(mention.title)")
+                                .font(Typeface.serif(.title3, weight: .semibold))
+                                .foregroundStyle(Palette.ink)
+                        }
+                        if best > outcome.grade, let bestMention = Mention.forGrade(best) {
+                            Text("Your best: \(bestMention.title) (\(best) out of 20)")
+                                .font(Typeface.ui(.footnote))
+                                .foregroundStyle(Palette.inkMuted)
+                        }
                     }
                 }
                 .padding(.leading, Metrics.pagePadding)
@@ -177,7 +207,12 @@ struct ExamResultView: View {
             .scrollIndicators(.hidden)
 
             VStack(spacing: 8) {
-                if outcome.passed {
+                if practice {
+                    Button { onRetry() } label: { Text("Encore une") }
+                        .buttonStyle(InkButtonStyle(kind: .primary))
+                    Button { onClose() } label: { Text("Fermer") }
+                        .buttonStyle(InkButtonStyle(kind: .secondary))
+                } else if outcome.passed {
                     Button { onClose() } label: { Text("Fermer") }
                         .buttonStyle(InkButtonStyle(kind: .primary))
                     if outcome.grade < 16 {

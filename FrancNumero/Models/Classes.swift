@@ -160,6 +160,15 @@ struct ExamOutcome: Equatable {
     let mention: Mention?
     /// This sitting raised the best mention.
     let improvedMention: Bool
+    /// This sitting beat the best grade so far.
+    var newBest = false
+}
+
+/// The bac blanc: a repeatable practice for learners who have passed the brevet. It gives a score
+/// to beat, not a class.
+struct BacBlanc: Codable, Equatable {
+    var best = 0
+    var sittings = 0
 }
 
 struct ClassStanding: Equatable {
@@ -249,6 +258,7 @@ enum ClassRules {
         var entry = results[exam.rawValue] ?? ExamResult()
         let wasPassed = entry.isPassed
         let mentionBefore = entry.mention?.rawValue ?? 0
+        let bestBefore = entry.best
         let mark = min(max(grade, 0), 20)
         let passed = mark >= passMark
 
@@ -259,7 +269,35 @@ enum ClassRules {
 
         return ExamOutcome(grade: mark, passed: passed, firstPass: passed && !wasPassed,
                            mention: Mention.forGrade(mark),
-                           improvedMention: (entry.mention?.rawValue ?? 0) > mentionBefore)
+                           improvedMention: (entry.mention?.rawValue ?? 0) > mentionBefore,
+                           newBest: mark > bestBefore)
+    }
+
+    /// The bac blanc: one round of each scene, all at Rapide.
+    static let bacBlancRounds: [ExamID.SceneRoundPlan] = [
+        ExamID.SceneRoundPlan(kind: .phone, tier: 3), ExamID.SceneRoundPlan(kind: .price, tier: 3),
+        ExamID.SceneRoundPlan(kind: .time, tier: 3), ExamID.SceneRoundPlan(kind: .date, tier: 3)
+    ]
+
+    /// Saves a bac blanc. Only the best score is kept.
+    static func recordBacBlanc(_ record: inout BacBlanc, grade: Int) -> ExamOutcome {
+        let mark = min(max(grade, 0), 20)
+        let bestBefore = record.best
+        let mentionBefore = Mention.forGrade(bestBefore)?.rawValue ?? 0
+        record.sittings += 1
+        record.best = max(record.best, mark)
+        return ExamOutcome(grade: mark, passed: mark >= passMark, firstPass: false,
+                           mention: Mention.forGrade(mark),
+                           improvedMention: (Mention.forGrade(record.best)?.rawValue ?? 0) > mentionBefore,
+                           newBest: mark > bestBefore)
+    }
+
+    /// Gommettes a sitting earns: a Très bien, and the brevet the first time it is passed.
+    static func gommettes(earnedBy outcome: ExamOutcome, exam: ExamID) -> [String] {
+        var ids: [String] = []
+        if outcome.mention == .tresBien { ids.append("tresbien") }
+        if exam == .brevet && outcome.firstPass { ids.append("brevet") }
+        return ids
     }
 
     /// The numbers for the revision page after a failed exam: the ones missed, once each.

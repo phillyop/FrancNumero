@@ -1,5 +1,12 @@
 # Changelog
 
+## Round 16: stickers, the bac blanc and small fixes
+
+- Three new gommettes: Fondateur (credited with the entrance exam at launch, given to existing learners too), Très bien (16 or more on an exam) and Brevet.
+- After the brevet, the Cahier offers a repeatable bac blanc: one round of each scene at Rapide, with only your best score kept.
+- An exam re-sit that beats your best mark now says "Nouveau record !", and the result shows your best when this sitting was lower.
+- Bons points on the class card are written with a thousands separator again; "À suivre" no longer promises classes that now exist.
+
 ## Round 15: exams and the class in the Cahier
 
 - The Cahier's top card now shows your class, how far you are, and the next exam (or why it isn't open yet). Passed exams list their mention, with a Re-sit button to raise it.

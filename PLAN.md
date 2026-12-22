@@ -121,7 +121,7 @@ Learners ranked by weekly grade, in a class of about 20 at a similar level.
 6. Real classes with exams, starting with Collège.
    - 6a. The class and exam rules, saved results and credit for existing learners. **Done** (no screens yet).
    - 6b. The exam screens, the class in the Cahier and the rattrapage page. **Done** (unchecked on a phone).
-   - 6c. The Fondateur gommette and the bac blanc.
+   - 6c. The Fondateur gommette and the bac blanc. **Done** (unchecked on a phone).
 7. The virtual class.
 8. A real class, only if the rest proves itself.
 

@@ -85,6 +85,7 @@ final class AppStore: ObservableObject {
         todayKey = DayKey.key(for: Date())
         closeWeeks()
         startClasses()
+        awardFounder()
     }
 
     // MARK: Persistence
@@ -126,6 +127,7 @@ final class AppStore: ObservableObject {
         }
         closeWeeks()
         startClasses()
+        awardFounder()
     }
 
     // MARK: Classes and exams
@@ -146,8 +148,34 @@ final class AppStore: ObservableObject {
     func recordExam(_ exam: ExamID, grade: Int) -> ExamOutcome {
         var results = data.exams
         let outcome = ClassRules.record(&results, exam: exam, grade: grade, day: todayKey)
-        mutate { $0.exams = results }
+        let day = todayKey
+        let stickers = ClassRules.gommettes(earnedBy: outcome, exam: exam)
+        mutate { d in
+            d.exams = results
+            for id in stickers where d.gommettes[id] == nil { d.gommettes[id] = day }
+        }
         return outcome
+    }
+
+    /// Saves a bac blanc (open once the brevet is passed) and says how it went.
+    func recordBacBlanc(grade: Int) -> ExamOutcome {
+        var record = data.bacBlanc
+        let outcome = ClassRules.recordBacBlanc(&record, grade: grade)
+        let day = todayKey
+        let stickers = ClassRules.gommettes(earnedBy: outcome, exam: .brevet)
+        mutate { d in
+            d.bacBlanc = record
+            for id in stickers where d.gommettes[id] == nil { d.gommettes[id] = day }
+        }
+        return outcome
+    }
+
+    /// The Fondateur gommette goes to learners who were credited with the entrance exam. Checked at
+    /// every start, so learners credited before the sticker existed get it too.
+    func awardFounder() {
+        guard data.exams[ExamID.entree.rawValue]?.credit == true, data.gommettes["fondateur"] == nil else { return }
+        let day = todayKey
+        mutate { $0.gommettes["fondateur"] = day }
     }
 
     /// Runs once per profile, when classes first appear. A learner who had already cleared every
