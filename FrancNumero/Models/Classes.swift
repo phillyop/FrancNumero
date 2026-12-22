@@ -58,6 +58,20 @@ enum SchoolClass: String, CaseIterable, Codable {
         }
     }
 
+    var fullName: String {
+        switch self {
+        case .cp: return "Cours préparatoire"
+        case .ce1: return "Cours élémentaire 1"
+        case .ce2: return "Cours élémentaire 2"
+        case .cm1: return "Cours moyen 1"
+        case .cm2: return "Cours moyen 2"
+        case .sixieme: return "Sixième"
+        case .cinquieme: return "Cinquième"
+        case .quatrieme: return "Quatrième"
+        case .troisieme: return "Troisième"
+        }
+    }
+
     /// The exam you sit to leave this class. CP to CM1 are left by clearing chapters instead.
     var leavingExam: ExamID? {
         switch self {
@@ -209,6 +223,13 @@ enum ClassRules {
     }
 
     // MARK: Marking
+
+    /// The ten numbers for the entrance exam: six from the hard end (70 to 100) and four from below.
+    static func entranceNumbers<G: RandomNumberGenerator>(using rng: inout G) -> [Int] {
+        let hard = Array((70...100).shuffled(using: &rng).prefix(6))
+        let easy = Array((0...69).shuffled(using: &rng).prefix(4))
+        return (hard + easy).shuffled(using: &rng)
+    }
 
     /// The mark out of 20 for an exam of several scene rounds: their marks, averaged.
     static func grade(roundMarks: [Int]) -> Int {

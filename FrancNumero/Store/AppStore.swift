@@ -12,6 +12,8 @@ struct LessonRequest: Identifiable {
     var testOutChapter: Int? = nil
     /// Take the Friday test for the weekly bulletin.
     var weeklyTest = false
+    /// Take the entrance exam for 6e.
+    var entranceExam = false
 }
 
 struct LessonSummary {
@@ -297,6 +299,12 @@ final class AppStore: ObservableObject {
                 using: &rng
             )
             return LessonEngine(exercises: exercises, mode: .test)
+        }
+
+        if request.entranceExam {
+            let numbers = ClassRules.entranceNumbers(using: &rng)
+            return LessonEngine(exercises: SessionBuilder.buildTest(pool: numbers, audioAvailable: audio, using: &rng),
+                                mode: .test)
         }
 
         if request.weeklyTest {

@@ -328,6 +328,16 @@ struct SceneRound: Equatable {
         self.readAlong = readAlong
     }
 
+    /// The numbers (10 to 99) in boxes that were wrong, across the round, for a revision page.
+    var missedNumbers: [Int] {
+        zip(items, results).flatMap { item, result in
+            item.numbers.enumerated().compactMap { slot, number -> Int? in
+                guard let number, result.slotOK.indices.contains(slot), !result.slotOK[slot] else { return nil }
+                return number
+            }
+        }
+    }
+
     var current: SceneItem? { items.indices.contains(index) ? items[index] : nil }
     var isFinished: Bool { index >= items.count }
     /// True once the current item has been checked.

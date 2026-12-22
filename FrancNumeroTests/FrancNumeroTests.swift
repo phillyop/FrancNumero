@@ -2160,3 +2160,36 @@ final class ClassRulesTests: XCTestCase {
         XCTAssertEqual(damaged.points, 1)
     }
 }
+
+final class ExamScreensRulesTests: XCTestCase {
+    func testTheEntranceExamLeansOnTheHardNumbers() {
+        var rng = SeededGenerator(seed: 21)
+        for _ in 0..<30 {
+            let numbers = ClassRules.entranceNumbers(using: &rng)
+            XCTAssertEqual(numbers.count, 10)
+            XCTAssertEqual(Set(numbers).count, 10)
+            XCTAssertEqual(numbers.filter { $0 >= 70 }.count, 6)
+            XCTAssertTrue(numbers.allSatisfy { (0...100).contains($0) })
+        }
+    }
+
+    func testARoundReportsTheNumbersThatWereMissed() {
+        let item = DateScene.item(frame: DateScene.frames[0], day: 23, month: 7, year: nil)
+        var round = SceneRound(kind: .date, tier: 2, items: [item])
+        var pad = PadState(layout: item.layout)
+        pad.digit(2); pad.digit(4); pad.selectMonth(7)     // the day is wrong, the month is right
+        _ = round.submit(pad)
+        XCTAssertEqual(round.missedNumbers, [23])
+
+        var clean = SceneRound(kind: .date, tier: 2, items: [item])
+        var right = PadState(layout: item.layout)
+        right.digit(2); right.digit(3); right.selectMonth(7)
+        _ = clean.submit(right)
+        XCTAssertEqual(clean.missedNumbers, [])
+    }
+
+    func testEveryClassHasAFullName() {
+        for schoolClass in SchoolClass.allCases { XCTAssertFalse(schoolClass.fullName.isEmpty) }
+        XCTAssertEqual(SchoolClass.sixieme.fullName, "Sixième")
+    }
+}

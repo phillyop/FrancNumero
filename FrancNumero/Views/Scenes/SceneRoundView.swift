@@ -7,6 +7,9 @@ struct SceneRoundView: View {
     @Environment(\.dismiss) private var dismiss
 
     let request: SceneRoundRequest
+    /// Set when the round is part of an exam: it hands over its mark and missed numbers instead of
+    /// paying points or opening speeds.
+    var onExamRound: ((Int, [Int]) -> Void)? = nil
 
     @State private var round: SceneRound?
     @State private var pad = PadState(lengths: [])
@@ -130,6 +133,10 @@ struct SceneRoundView: View {
     }
 
     private func finish(_ finished: SceneRound) {
+        if let onExamRound {
+            onExamRound(finished.grade, finished.missedNumbers)
+            return
+        }
         reward = store.completeSceneRound(grade: finished.grade, pardons: finished.totalPardons,
                                           peeked: finished.anyPeek)
         openedTier = scenes.record(kind: finished.kind, tier: finished.tier,

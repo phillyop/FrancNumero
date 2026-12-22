@@ -1,5 +1,11 @@
 # Changelog
 
+## Round 15: exams and the class in the Cahier
+
+- The Cahier's top card now shows your class, how far you are, and the next exam (or why it isn't open yet). Passed exams list their mention, with a Re-sit button to raise it.
+- Scene exams run their rounds one after another with no points and no effect on your speeds; the entrance exam is ten one-try questions. The result shows the mark, the mention and, after a fail, a revision page and a retry.
+- Still to come: the Fondateur gommette and the bac blanc.
+
 ## Round 14: classes and exams (rules only)
 
 - Your class now follows what you can do: chapters cleared in primaire, then an entrance exam and one exam per collège class (the 3e exam is the brevet). Passing is 10 out of 20, with mentions up to Très bien.

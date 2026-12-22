@@ -8,13 +8,15 @@ struct LessonFlowView: View {
 
     let request: LessonRequest
 
-    private enum Stage { case playing, torn, correction, result, testResult, weeklyResult }
+    private enum Stage { case playing, torn, correction, result, testResult, weeklyResult, examResult }
 
     @State private var engine = LessonEngine(exercises: [], mode: .standard)
     @State private var stage: Stage = .playing
     @State private var summary: LessonSummary?
     @State private var testSummary: TestOutSummary?
     @State private var weeklySummary: WeeklyTestSummary?
+    @State private var examOutcome: ExamOutcome?
+    @State private var examMissed: [Int] = []
     @State private var failedOnPage: [Int] = []
     @State private var started = false
     @State private var questWasDone = false
@@ -43,6 +45,14 @@ struct LessonFlowView: View {
             case .testResult:
                 if let testSummary {
                     TestOutResultView(summary: testSummary, onDone: { dismiss() })
+                }
+            case .examResult:
+                if let examOutcome {
+                    ExamResultView(exam: .entree, outcome: examOutcome, standing: store.classStanding,
+                                   canRevise: !examMissed.isEmpty,
+                                   onRevise: { reopen(LessonRequest(forced: ClassRules.revisionNumbers(missed: examMissed))) },
+                                   onRetry: { reopen(LessonRequest(entranceExam: true)) },
+                                   onClose: { dismiss() })
                 }
             case .weeklyResult:
                 if let weeklySummary {
@@ -74,6 +84,11 @@ struct LessonFlowView: View {
         case .finished:
             if engine.exercises.isEmpty {
                 dismiss()
+            } else if request.entranceExam {
+                examMissed = engine.failedNumbers
+                examOutcome = store.recordExam(.entree, grade: ClassRules.grade(correct: engine.correctCount,
+                                                                                   total: engine.gradedCount))
+                stage = .examResult
             } else if request.weeklyTest {
                 weeklySummary = store.completeWeeklyTest(engine)
                 stage = .weeklyResult
@@ -93,5 +108,13 @@ struct LessonFlowView: View {
     private func startCleanPage() {
         engine = store.makeLesson(for: LessonRequest(chapter: request.chapter, forced: failedOnPage))
         stage = .playing
+    }
+}
+
+extension LessonFlowView {
+    /// Closes this page and opens another once the cover has gone.
+    fileprivate func reopen(_ next: LessonRequest) {
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { store.lessonRequest = next }
     }
 }

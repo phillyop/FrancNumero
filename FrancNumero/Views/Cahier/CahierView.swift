@@ -3,6 +3,7 @@ import SwiftUI
 struct CahierView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var scenes: SceneStore
+    @State private var examRequest: ExamRequest?
     @State private var showSettings = false
 
     var body: some View {
@@ -11,7 +12,7 @@ struct CahierView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 34) {
                     titleRow
-                    levelBlock
+                    classBlock
                     streakBlock
                     homeworkBlock
                     bulletinBlock
@@ -55,32 +56,103 @@ struct CahierView: View {
 
     // MARK: Level
 
-    private var levelBlock: some View {
-        let level = store.level
-        let next = Levels.next(after: level)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
-                Text(level.code)
-                    .font(Typeface.numeral(72, relativeTo: .largeTitle))
-                    .foregroundStyle(Palette.ink)
-                Text(level.name)
-                    .font(Typeface.serif(.title3).italic())
-                    .foregroundStyle(Palette.inkMuted)
-                    .minimumScaleFactor(0.7)
-                    .lineLimit(2)
-            }
-            InkProgressBar(value: store.levelProgress, tint: Palette.pen)
-            if let next {
-                Text("\(store.data.points) bons points. \(max(0, next.threshold - store.data.points)) more to reach \(next.code).")
-                    .font(Typeface.ui(.footnote))
-                    .foregroundStyle(Palette.inkMuted)
+    // MARK: Class
+
+    private var classBlock: some View {
+        let standing = store.classStanding
+        let cleared = store.chapterCleared
+        let passedCount = [ExamID.sixieme, .cinquieme, .quatrieme, .brevet]
+            .filter { store.data.exams[$0.rawValue]?.isPassed ?? false }.count
+        let progress: Double = standing.graduated ? 1
+            : (standing.current?.stage == .college ? Double(passedCount) / 4
+               : Double(cleared.filter { $0 }.count) / Double(max(1, cleared.count)))
+        return VStack(alignment: .leading, spacing: 12) {
+            if let current = standing.current {
+                HStack(alignment: .firstTextBaseline, spacing: 14) {
+                    Text(current.rawValue)
+                        .font(Typeface.numeral(72, relativeTo: .largeTitle))
+                        .foregroundStyle(Palette.ink)
+                    Text(current.fullName)
+                        .font(Typeface.serif(.title3).italic())
+                        .foregroundStyle(Palette.inkMuted)
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(2)
+                }
             } else {
-                Text("\(store.data.points) bons points. Top of the class.")
+                Text("Brevet")
+                    .font(Typeface.numeral(56, relativeTo: .largeTitle))
+                    .foregroundStyle(Palette.ink)
+            }
+            InkProgressBar(value: progress, tint: Palette.pen)
+            Text(classCaption(standing, cleared: cleared.filter { $0 }.count, total: cleared.count, passed: passedCount))
+                .font(Typeface.ui(.footnote))
+                .foregroundStyle(Palette.inkMuted)
+            if let exam = standing.nextExam { examRow(exam) }
+            ForEach(ExamID.allCases.filter { store.data.exams[$0.rawValue]?.isPassed ?? false }, id: \.self) { exam in
+                passedRow(exam)
+            }
+        }
+        .fullScreenCover(item: $examRequest) { request in
+            ExamFlowView(request: request)
+                .environmentObject(store)
+                .environmentObject(scenes)
+        }
+    }
+
+    private func classCaption(_ standing: ClassStanding, cleared: Int, total: Int, passed: Int) -> String {
+        let points = "\(store.data.points) bons points."
+        if standing.graduated { return "Brevet passed. \(points)" }
+        if standing.current?.stage == .college { return "\(passed) of 4 exams passed. \(points)" }
+        return "\(cleared) of \(total) chapters cleared on the Tableau. \(points)"
+    }
+
+    @ViewBuilder
+    private func examRow(_ exam: ExamID) -> some View {
+        let eligibility = store.examEligibility(exam, scenes: scenes.data)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Next: \(exam.title)")
+                .font(Typeface.serif(.body, weight: .semibold))
+                .foregroundStyle(Palette.ink)
+            switch eligibility {
+            case .ready:
+                Button { startExam(exam) } label: { Text("Passer l’examen") }
+                    .buttonStyle(InkButtonStyle(kind: .primary))
+            case .notYet(let reason):
+                Text(reason)
                     .font(Typeface.ui(.footnote))
                     .foregroundStyle(Palette.inkMuted)
             }
         }
+        .padding(.top, 4)
+    }
+
+    private func passedRow(_ exam: ExamID) -> some View {
+        let result = store.data.exams[exam.rawValue]
+        let ready = store.examEligibility(exam, scenes: scenes.data) == .ready
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(exam.title.prefix(1).uppercased() + exam.title.dropFirst())
+                    .font(Typeface.serif(.callout, weight: .medium))
+                    .foregroundStyle(Palette.ink)
+                Text(result?.mention.map { "\($0.title) (\(result?.best ?? 0))" } ?? "Credited")
+                    .font(Typeface.ui(.footnote))
+                    .foregroundStyle(Palette.inkMuted)
+            }
+            Spacer()
+            if ready {
+                Button("Re-sit") { startExam(exam) }
+                    .font(Typeface.ui(.footnote, weight: .semibold))
+                    .foregroundStyle(Palette.pen)
+            }
+        }
         .accessibilityElement(children: .combine)
+    }
+
+    private func startExam(_ exam: ExamID) {
+        switch exam.plan {
+        case .numbers: store.lessonRequest = LessonRequest(entranceExam: true)
+        case .rounds: examRequest = ExamRequest(exam: exam)
+        }
     }
 
     // MARK: Streak
