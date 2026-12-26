@@ -4,6 +4,7 @@ struct CahierView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var scenes: SceneStore
     @State private var examRequest: ExamRequest?
+    @State private var showClass = false
     @State private var showSettings = false
 
     var body: some View {
@@ -16,6 +17,7 @@ struct CahierView: View {
                     streakBlock
                     homeworkBlock
                     bulletinBlock
+                    classmatesBlock
                     marksBlock
                     gommettesBlock
                     nextBlock
@@ -326,6 +328,75 @@ struct CahierView: View {
                     .foregroundStyle(Palette.inkMuted)
                     .padding(.top, 10)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var classmatesBlock: some View {
+        if store.data.showClass {
+            VStack(alignment: .leading, spacing: 10) {
+                Hairline()
+                HStack(alignment: .firstTextBaseline) {
+                    Text("La classe")
+                        .font(Typeface.serif(.title2, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                    Spacer()
+                    Text("imaginary classmates")
+                        .font(Typeface.ui(.caption2))
+                        .foregroundStyle(Palette.inkMuted)
+                }
+                .padding(.top, 12)
+                if let last = store.lastClassWeek {
+                    let rank = ClassmateRules.rank(of: last.bulletin, in: last.result)
+                    Text("Last week you came \(ordinal(rank)) of 10.")
+                        .font(Typeface.serif(.body, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                    if let chase = store.classChase() {
+                        Text(chaseSentence(chase.target, chase.need))
+                            .font(Typeface.ui(.footnote))
+                            .foregroundStyle(Palette.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("First in the class, and at your best. Keep going.")
+                            .font(Typeface.ui(.footnote))
+                            .foregroundStyle(Palette.inkMuted)
+                    }
+                } else {
+                    Text("Your class appears after your first bulletin, on a Monday.")
+                        .font(Typeface.ui(.footnote))
+                        .foregroundStyle(Palette.inkMuted)
+                }
+                Button { showClass = true } label: { Text("Voir la classe") }
+                    .buttonStyle(InkButtonStyle(kind: .secondary))
+            }
+            .sheet(isPresented: $showClass) {
+                ClassView().environmentObject(store)
+            }
+        }
+    }
+
+    private func ordinal(_ rank: Int) -> String {
+        switch rank {
+        case 1: return "1st"
+        case 2: return "2nd"
+        case 3: return "3rd"
+        default: return "\(rank)th"
+        }
+    }
+
+    private func chaseSentence(_ target: ChaseTarget, _ need: ChaseNeed) -> String {
+        let goal: String
+        switch target {
+        case .classmate(let name, let grade): goal = "\(name)’s \(grade) out of 20"
+        case .yourBest(let grade): goal = "your best week, \(grade) out of 20"
+        }
+        switch need {
+        case .need(let right):
+            return "To reach \(goal) this week you need \(right) out of 10 on Friday’s test, if you write every page and quest from now on."
+        case .onTrack:
+            return "You’re on track to reach \(goal) this week. Keep it up."
+        case .outOfReach:
+            return "\(goal.prefix(1).uppercased() + goal.dropFirst()) is out of reach this week, but every page still raises your mark."
         }
     }
 

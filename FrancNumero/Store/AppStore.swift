@@ -130,6 +130,55 @@ final class AppStore: ObservableObject {
         awardFounder()
     }
 
+    // MARK: The virtual class
+
+    /// Works out the class's results for every report card that doesn't have them yet.
+    func syncClass() {
+        guard data.hasOnboarded else { return }
+        let missing = data.bulletins.filter { bulletin in !data.classResults.contains { $0.week == bulletin.week } }
+        guard !missing.isEmpty else { return }
+        let key = classStanding.current?.rawValue ?? "diplômé"
+        let seed = data.classSeed ?? Int.random(in: 1..<Int(Int32.max))
+        mutate { d in
+            d.classSeed = seed
+            for bulletin in missing.sorted(by: { $0.week < $1.week }) {
+                let before = d.bulletins.filter { $0.week < bulletin.week }.map { $0.grade }
+                let weeksIn = d.classResults.filter { $0.key == key }.count
+                d.classResults.append(ClassmateRules.makeResult(week: bulletin.week, key: key, seed: seed,
+                                                                weeksIn: weeksIn, recentGrades: before))
+                d.classResults.sort { $0.week < $1.week }
+            }
+            if d.classResults.count > BulletinRules.weeksKept {
+                d.classResults.removeFirst(d.classResults.count - BulletinRules.weeksKept)
+            }
+        }
+    }
+
+    func setShowClass(_ on: Bool) {
+        mutate { $0.showClass = on }
+    }
+
+    /// Last week's report card and the class for the same week, if both exist.
+    var lastClassWeek: (bulletin: Bulletin, result: ClassWeekResult)? {
+        guard let result = data.classResults.last,
+              let bulletin = data.bulletins.first(where: { $0.week == result.week }) else { return nil }
+        return (bulletin, result)
+    }
+
+    /// The mark to chase this week, and what it takes to reach it.
+    func classChase() -> (target: ChaseTarget, need: ChaseNeed)? {
+        guard let last = lastClassWeek else { return nil }
+        let best = data.bulletins.map { $0.grade }.max() ?? last.bulletin.grade
+        guard let target = ClassmateRules.target(yourLast: last.bulletin.grade, members: last.result.members,
+                                                 yourBest: best) else { return nil }
+        let week = BulletinRules.weekStart(of: todayKey)
+        let need = ClassmateRules.need(target: target.grade, week: week, today: todayKey,
+                                       completed: Set(data.completedDays), excused: Set(data.excusedDays),
+                                       questsDone: Set(data.quests.filter { $0.isDone }.map { $0.day }),
+                                       firstDay: data.completedDays.min(), testTaken: data.weeklyTests[week])
+        return (target, need)
+    }
+
     // MARK: Classes and exams
 
     var chapterCleared: [Bool] {
@@ -195,6 +244,7 @@ final class AppStore: ObservableObject {
     /// Writes the report card for every finished week that doesn't have one. It waits while a
     /// freeze decision is pending, because a freeze would change those days.
     func closeWeeks() {
+        defer { syncClass() }
         guard data.hasOnboarded, streakStatus != .protected else { return }
         // Grading starts with the week this first runs in. Older weeks had no test or quests.
         let thisWeek = BulletinRules.weekStart(of: todayKey)

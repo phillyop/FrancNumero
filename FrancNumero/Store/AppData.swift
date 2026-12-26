@@ -50,13 +50,17 @@ struct AppData: Codable, Equatable {
     var exams: [String: ExamResult] = [:]
     var classesStarted: String?
     var bacBlanc = BacBlanc()
+    /// The virtual class: a seed for the cast, the last twelve finished weeks, and whether to show it.
+    var classSeed: Int?
+    var classResults: [ClassWeekResult] = []
+    var showClass = true
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
         case version, hasOnboarded, points, records, unlockedCount, streak
         case completedDays, excusedDays, sessions, gommettes, tornDay, tornCount
-        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay, quests, bulletins, weeklyTests, bulletinsFrom, exams, classesStarted, bacBlanc
+        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay, quests, bulletins, weeklyTests, bulletinsFrom, exams, classesStarted, bacBlanc, classSeed, classResults, showClass
     }
 
     init(from decoder: Decoder) throws {
@@ -88,6 +92,9 @@ struct AppData: Codable, Equatable {
         exams = (try? c.decodeIfPresent([String: ExamResult].self, forKey: .exams)) ?? [:]
         classesStarted = try? c.decodeIfPresent(String.self, forKey: .classesStarted)
         bacBlanc = (try? c.decodeIfPresent(BacBlanc.self, forKey: .bacBlanc)) ?? BacBlanc()
+        classSeed = try? c.decodeIfPresent(Int.self, forKey: .classSeed)
+        classResults = (try? c.decodeIfPresent([ClassWeekResult].self, forKey: .classResults)) ?? []
+        showClass = (try? c.decodeIfPresent(Bool.self, forKey: .showClass)) ?? true
 
         // Keep the invariants the rest of the app relies on.
         if records.count < 101 {

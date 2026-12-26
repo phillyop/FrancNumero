@@ -21,6 +21,7 @@ struct SettingsView: View {
             Form {
                 reminderSection
                 audioSection
+                classSection
                 learningSection
                 rulesSection
                 glossarySection
@@ -79,6 +80,19 @@ struct SettingsView: View {
             Text("Daily reminder")
         } footer: {
             Text("Reminders skip a day once you’ve written its page. If you have a run going, you also get a last call at 21:00.")
+        }
+    }
+
+    private var classSection: some View {
+        Section {
+            Toggle("Show the class", isOn: Binding(
+                get: { store.data.showClass },
+                set: { store.setShowClass($0) }
+            ))
+        } header: {
+            Text("La classe")
+        } footer: {
+            Text("Nine imaginary classmates, marked like you are. Turn it off to compare yourself only with your own earlier weeks.")
         }
     }
 

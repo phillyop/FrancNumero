@@ -1,5 +1,11 @@
 # Changelog
 
+## Round 17: la classe
+
+- A virtual class of nine imaginary classmates, marked with the same rules as your bulletin (days, quests, Friday test). Their results for each finished week are worked out once and saved, so they never change afterwards.
+- The Cahier shows your place last week, a mark to chase (the classmate just above you, or your own best week) and what you'd need on Friday's test to reach it. A class screen shows the whole table, lets you tap a classmate to compare, and lists your place week by week.
+- Settings can hide the class. Pass an exam and you join a new class with new classmates.
+
 ## Round 16: stickers, the bac blanc and small fixes
 
 - Three new gommettes: Fondateur (credited with the entrance exam at launch, given to existing learners too), Très bien (16 or more on an exam) and Brevet.

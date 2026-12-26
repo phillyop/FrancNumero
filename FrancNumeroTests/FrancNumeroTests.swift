@@ -2248,3 +2248,132 @@ final class BacBlancAndStickersTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: Data(#"{"points": 1}"#.utf8)).bacBlanc, BacBlanc())
     }
 }
+
+final class VirtualClassTests: XCTestCase {
+    private func you(grade: Int, week: String = "2026-12-14") -> Bulletin {
+        Bulletin(week: week, pages: 6, days: 7, quests: 5, test: 8, grade: grade)
+    }
+
+    func testTheSameSeedAndWeekGiveTheSameClass() {
+        let a = ClassmateRules.makeResult(week: "2026-12-14", key: "6e", seed: 42, weeksIn: 3, recentGrades: [14, 15])
+        let b = ClassmateRules.makeResult(week: "2026-12-14", key: "6e", seed: 42, weeksIn: 3, recentGrades: [14, 15])
+        XCTAssertEqual(a, b)
+        XCTAssertEqual(a.members.count, ClassmateRules.size)
+        let other = ClassmateRules.makeResult(week: "2026-12-21", key: "6e", seed: 42, weeksIn: 4, recentGrades: [14, 15])
+        XCTAssertNotEqual(a.members.map { $0.grade }, other.members.map { $0.grade })
+    }
+
+    func testTheCastHasNineDistinctNamesAndANewClassHasNewClassmates() {
+        let sixth = ClassmateRules.names(seed: 7, key: "6e")
+        XCTAssertEqual(Set(sixth).count, 9)
+        XCTAssertNotEqual(sixth, ClassmateRules.names(seed: 7, key: "5e"))
+        XCTAssertEqual(sixth, ClassmateRules.names(seed: 7, key: "6e"))
+        XCTAssertGreaterThanOrEqual(ClassmateRules.namePool.count, 27)
+        XCTAssertEqual(Set(ClassmateRules.namePool).count, ClassmateRules.namePool.count)
+    }
+
+    func testTemperamentsGiveABelievableSpreadOfWeeks() {
+        var totals = [Double](repeating: 0, count: 9)
+        let weeks = 200
+        for w in 0..<weeks {
+            let result = ClassmateRules.makeResult(week: "w\(w)", key: "6e", seed: 5, weeksIn: 0, recentGrades: [])
+            for member in result.members { totals[member.slot] += Double(member.grade) }
+        }
+        let means = totals.map { $0 / Double(weeks) }
+        XCTAssertGreaterThan(means[1], 16)          // the one at the top
+        XCTAssertLessThan(means[7], 11)             // the one often away
+        XCTAssertGreaterThan(means[1], means[0])
+        XCTAssertTrue(means.allSatisfy { $0 > 5 && $0 < 20 })
+    }
+
+    func testTheClassOnlyDriftsPartwayTowardsTheLearner() {
+        XCTAssertEqual(ClassmateRules.adaptation(recentGrades: []), 0)
+        XCTAssertEqual(ClassmateRules.adaptation(recentGrades: [20, 20, 20]), 0.08, accuracy: 1e-9)
+        XCTAssertEqual(ClassmateRules.adaptation(recentGrades: [0, 0]), -0.06, accuracy: 1e-9)
+        XCTAssertEqual(ClassmateRules.adaptation(recentGrades: [13]), 0, accuracy: 1e-9)
+    }
+
+    func testTiesShareAPlaceAndYouComeFirstAmongEquals() {
+        let members = [
+            ClassMember(slot: 0, name: "Amina", pages: 7, quests: 7, test: 10, grade: 19),
+            ClassMember(slot: 1, name: "Camille", pages: 6, quests: 5, test: 8, grade: 15),
+            ClassMember(slot: 2, name: "Lucas", pages: 5, quests: 3, test: 6, grade: 12)
+        ]
+        let result = ClassWeekResult(week: "2026-12-14", key: "6e", members: members)
+        XCTAssertEqual(ClassmateRules.rank(of: you(grade: 15), in: result), 2)
+        XCTAssertEqual(ClassmateRules.rank(of: you(grade: 20), in: result), 1)
+        XCTAssertEqual(ClassmateRules.rank(of: you(grade: 5), in: result), 4)
+        let table = ClassmateRules.table(you: you(grade: 15), result: result)
+        XCTAssertEqual(table.map { $0.name }, ["Amina", "You", "Camille", "Lucas"])
+        XCTAssertEqual(table.filter { $0.isYou }.count, 1)
+    }
+
+    func testWhoToChase() {
+        let members = [
+            ClassMember(slot: 0, name: "Amina", pages: 7, quests: 7, test: 10, grade: 19),
+            ClassMember(slot: 1, name: "Camille", pages: 6, quests: 5, test: 8, grade: 15),
+            ClassMember(slot: 2, name: "Lucas", pages: 5, quests: 3, test: 6, grade: 12)
+        ]
+        XCTAssertEqual(ClassmateRules.target(yourLast: 13, members: members, yourBest: 14), .classmate(name: "Camille", grade: 15))
+        XCTAssertEqual(ClassmateRules.target(yourLast: 15, members: members, yourBest: 15), .classmate(name: "Amina", grade: 19))
+        XCTAssertEqual(ClassmateRules.target(yourLast: 20, members: members, yourBest: 20), nil)
+        XCTAssertEqual(ClassmateRules.target(yourLast: 19, members: members, yourBest: 20), .yourBest(grade: 20))
+    }
+
+    func testWhatYouNeedOnFriday() {
+        let week = "2026-12-14"                                   // a Monday
+        let days = BulletinRules.days(of: week)
+        let done = Set(days.prefix(3))                             // Monday to Wednesday done, today is Thursday
+        // With every page and quest from here on, days and quests are full: 12 out of 20, plus 0.8
+        // for each right answer on the test. Six right makes 16.8, which rounds to 17.
+        XCTAssertEqual(ClassmateRules.need(target: 17, week: week, today: days[3], completed: done, excused: [],
+                                           questsDone: done, firstDay: nil, testTaken: nil),
+                       .need(testOutOfTen: 6))
+        XCTAssertEqual(ClassmateRules.need(target: 20, week: week, today: days[3], completed: done, excused: [],
+                                           questsDone: done, firstDay: nil, testTaken: nil),
+                       .need(testOutOfTen: 10))
+    }
+
+    func testAnEasyTargetIsOnTrackAndAnImpossibleOneIsOutOfReach() {
+        let week = "2026-12-14"
+        let days = BulletinRules.days(of: week)
+        let none: Set<String> = []
+        XCTAssertEqual(ClassmateRules.need(target: 10, week: week, today: days[0], completed: none, excused: [],
+                                           questsDone: none, firstDay: nil, testTaken: nil), .onTrack)
+        // Three days already missed this week: even a perfect test cannot reach 19.
+        XCTAssertEqual(ClassmateRules.need(target: 19, week: week, today: days[3], completed: none, excused: [],
+                                           questsDone: none, firstDay: nil, testTaken: nil), .outOfReach)
+        // The test is already taken, so the answer is settled.
+        let done = Set(days)
+        XCTAssertEqual(ClassmateRules.need(target: 18, week: week, today: days[5], completed: done, excused: [],
+                                           questsDone: done, firstDay: nil, testTaken: 9), .onTrack)
+        XCTAssertEqual(ClassmateRules.need(target: 20, week: week, today: days[5], completed: done, excused: [],
+                                           questsDone: done, firstDay: nil, testTaken: 9), .outOfReach)
+    }
+
+    func testTheGradeFormulaIsTheOneTheBulletinUses() {
+        XCTAssertEqual(BulletinRules.grade(attendance: 1, homework: 1, test: 1), 20)
+        XCTAssertEqual(BulletinRules.grade(attendance: 1, homework: 1, test: nil), 12)
+        XCTAssertEqual(BulletinRules.grade(attendance: 5.0 / 7, homework: 5.0 / 7, test: 0.6), 13)
+    }
+
+    func testTheClassSurvivesSavingAndOldProfilesHaveNone() throws {
+        var profile = AppData()
+        profile.classSeed = 99
+        profile.showClass = false
+        profile.classResults = [ClassmateRules.makeResult(week: "2026-12-14", key: "6e", seed: 99, weeksIn: 0, recentGrades: [])]
+        let back = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(profile))
+        XCTAssertEqual(back, profile)
+        let old = try JSONDecoder().decode(AppData.self, from: Data(#"{"points": 1}"#.utf8))
+        XCTAssertEqual(old.classResults, [])
+        XCTAssertTrue(old.showClass)
+        XCTAssertNil(old.classSeed)
+    }
+
+    func testTheStableHashNeverChanges() {
+        XCTAssertEqual(ClassRandom.stableHash("6e"), ClassRandom.stableHash("6e"))
+        XCTAssertNotEqual(ClassRandom.stableHash("6e"), ClassRandom.stableHash("5e"))
+        var first = ClassRandom(seed: 1), second = ClassRandom(seed: 1)
+        XCTAssertEqual(first.next(), second.next())
+    }
+}

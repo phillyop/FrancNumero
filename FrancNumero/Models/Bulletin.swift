@@ -66,10 +66,15 @@ enum BulletinRules {
         // A week with nothing to ask for (all frozen) gives full marks for those two parts.
         let attendance = counted.isEmpty ? 1 : Double(pages) / Double(counted.count)
         let homework = counted.isEmpty ? 1 : Double(done) / Double(counted.count)
-        let test = Double(min(max(testCorrect ?? 0, 0), testQuestions)) / Double(testQuestions)
-        let score = attendanceWeight * attendance + homeworkWeight * homework + testWeight * test
-        return Bulletin(week: week, pages: pages, days: counted.count, quests: done,
-                        test: testCorrect, grade: Int((20 * score).rounded()))
+        let test = testCorrect.map { Double(min(max($0, 0), testQuestions)) / Double(testQuestions) }
+        return Bulletin(week: week, pages: pages, days: counted.count, quests: done, test: testCorrect,
+                        grade: grade(attendance: attendance, homework: homework, test: test))
+    }
+
+    /// The mark out of 20 from the three parts, each a fraction from 0 to 1. A missed test is `nil`.
+    static func grade(attendance: Double, homework: Double, test: Double?) -> Int {
+        let score = attendanceWeight * attendance + homeworkWeight * homework + testWeight * (test ?? 0)
+        return Int((20 * score).rounded())
     }
 
     /// Finished weeks that still need a report card, oldest first: from the learner's first week
