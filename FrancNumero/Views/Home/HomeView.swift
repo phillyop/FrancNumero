@@ -5,6 +5,8 @@ struct HomeView: View {
     var openTableau: () -> Void = {}
     var openScenes: () -> Void = {}
 
+    @State private var confirmDayOff = false
+
     var body: some View {
         ZStack {
             PaperBackground()
@@ -186,8 +188,41 @@ struct HomeView: View {
                 }
                 .buttonStyle(InkButtonStyle(kind: .primary))
                 .padding(.top, 4)
+                dayOffControl
+            }
+            .confirmationDialog("Take today off?", isPresented: $confirmDayOff, titleVisibility: .visible) {
+                Button("Take the day off") { store.takeDayOff() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(dayOffMessage)
             }
         }
+    }
+
+    @ViewBuilder
+    private var dayOffControl: some View {
+        if store.isDayOff {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Day off. No more reminders today.")
+                    .font(Typeface.ui(.footnote))
+                    .foregroundStyle(Palette.inkMuted)
+                Button("I changed my mind") { store.cancelDayOff() }
+                    .font(Typeface.ui(.footnote, weight: .semibold))
+                    .foregroundStyle(Palette.pen)
+            }
+        } else {
+            Button("Take today off") { confirmDayOff = true }
+                .font(Typeface.ui(.footnote, weight: .semibold))
+                .foregroundStyle(Palette.pen)
+        }
+    }
+
+    private var dayOffMessage: String {
+        guard store.streak > 0 else { return "No more reminders today. Your next one comes tomorrow." }
+        if store.freezesLeftThisMonth > 0 {
+            return "No more reminders today. If you don’t write a page, a streak freeze covers the day when you’re back (\(store.freezesLeftThisMonth) left this month)."
+        }
+        return "No more reminders today. You have no streak freezes left this month, so your run ends unless you write a page."
     }
 
     private var planLine: String {

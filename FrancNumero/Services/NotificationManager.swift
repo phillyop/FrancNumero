@@ -39,13 +39,19 @@ enum NotificationManager {
         }
     }
 
-    static func refresh(enabled: Bool, hour: Int, minute: Int, streak: Int, doneToday: Bool,
+    static func refresh(enabled: Bool, hour: Int, minute: Int, streak: Int, quietToday: Bool,
                         quests: [String: String] = [:]) async {
         let center = UNUserNotificationCenter.current()
 
         let pending = await center.pendingNotificationRequests()
         let ours = pending.map { $0.identifier }.filter { $0.hasPrefix(prefix) }
         if !ours.isEmpty { center.removePendingNotificationRequests(withIdentifiers: ours) }
+
+        // Once the page is written (or the day is off), a reminder that already arrived is out of date too.
+        if quietToday {
+            let delivered = await center.deliveredNotifications().map { $0.request.identifier }.filter { $0.hasPrefix(prefix) }
+            if !delivered.isEmpty { center.removeDeliveredNotifications(withIdentifiers: delivered) }
+        }
 
         guard enabled else { return }
         let status = await authorizationStatus()
@@ -55,7 +61,7 @@ enum NotificationManager {
         let now = Date()
 
         for offset in 0..<14 {
-            if offset == 0 && doneToday { continue }
+            if offset == 0 && quietToday { continue }
             guard let day = calendar.date(byAdding: .day, value: offset, to: now) else { continue }
             var parts = calendar.dateComponents([.year, .month, .day], from: day)
             parts.hour = hour
@@ -75,7 +81,7 @@ enum NotificationManager {
         }
 
         // Streak guard: a last call tonight if a run of 2+ days is at risk.
-        if !doneToday && streak >= 2 && hour < 21 {
+        if !quietToday && streak >= 2 && hour < 21 {
             var tonight = calendar.dateComponents([.year, .month, .day], from: now)
             tonight.hour = 21
             tonight.minute = 0

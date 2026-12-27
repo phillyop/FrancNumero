@@ -1,5 +1,10 @@
 # Changelog
 
+## Round 19: quiet days
+
+- Once today's page or scene round is written, a reminder that had already arrived is now cleared too, and nothing more comes until tomorrow (the 21:00 last call included).
+- “Take today off” on Today silences the rest of today's reminders. It doesn't touch your run: if you write no page, a streak freeze covers the day when you're back, as for any missed day. “I changed my mind” undoes it.
+
 ## Round 18: privacy manifests and an accessibility pass
 
 - Privacy manifests for the app and the widget: no tracking, no data collected, and the one required-reason API used (the app's own saved settings).

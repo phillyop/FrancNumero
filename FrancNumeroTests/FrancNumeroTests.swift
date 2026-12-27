@@ -2417,3 +2417,25 @@ final class AccessibilityTests: XCTestCase {
         XCTAssertEqual(apis.first?["NSPrivacyAccessedAPITypeReasons"] as? [String], ["CA92.1"])
     }
 }
+
+final class ReminderRulesTests: XCTestCase {
+    func testRemindersStopForTheDayOnceThePageIsWrittenOrTheDayIsOff() {
+        XCTAssertFalse(ReminderRules.quietToday(pageDone: false, dayOff: nil, today: "2026-12-23"))
+        XCTAssertTrue(ReminderRules.quietToday(pageDone: true, dayOff: nil, today: "2026-12-23"))
+        XCTAssertTrue(ReminderRules.quietToday(pageDone: false, dayOff: "2026-12-23", today: "2026-12-23"))
+        XCTAssertTrue(ReminderRules.quietToday(pageDone: true, dayOff: "2026-12-23", today: "2026-12-23"))
+    }
+
+    func testADayOffOnlyCoversThatDay() {
+        // Yesterday's day off has no effect on today.
+        XCTAssertFalse(ReminderRules.quietToday(pageDone: false, dayOff: "2026-12-22", today: "2026-12-23"))
+    }
+
+    func testTheDayOffSurvivesSavingAndOldProfilesHaveNone() throws {
+        var profile = AppData()
+        profile.dayOff = "2026-12-23"
+        let back = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(profile))
+        XCTAssertEqual(back.dayOff, "2026-12-23")
+        XCTAssertNil(try JSONDecoder().decode(AppData.self, from: Data(#"{"points": 1}"#.utf8)).dayOff)
+    }
+}

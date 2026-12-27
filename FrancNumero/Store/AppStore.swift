@@ -763,7 +763,7 @@ final class AppStore: ObservableObject {
     func resetEverything() {
         mutate { $0 = AppData() }
         refreshWidgets()
-        Task { await NotificationManager.refresh(enabled: false, hour: 19, minute: 0, streak: 0, doneToday: false) }
+        Task { await NotificationManager.refresh(enabled: false, hour: 19, minute: 0, streak: 0, quietToday: false) }
     }
 
     // MARK: Reminders
@@ -791,9 +791,23 @@ final class AppStore: ObservableObject {
             hour: data.reminder.hour,
             minute: data.reminder.minute,
             streak: streak,
-            doneToday: completedToday,
+            quietToday: ReminderRules.quietToday(pageDone: completedToday, dayOff: data.dayOff, today: todayKey),
             quests: quests
         )
+    }
+
+    var isDayOff: Bool { data.dayOff == todayKey }
+
+    /// Silences the rest of today's reminders. It doesn't touch the run: if no page is written, a
+    /// streak freeze can cover the day when the learner is back, as for any missed day.
+    func takeDayOff() {
+        mutate { $0.dayOff = todayKey }
+        scheduleNotifications()
+    }
+
+    func cancelDayOff() {
+        mutate { $0.dayOff = nil }
+        scheduleNotifications()
     }
 
     func scheduleNotifications() {
