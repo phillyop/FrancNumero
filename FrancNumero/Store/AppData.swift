@@ -54,13 +54,15 @@ struct AppData: Codable, Equatable {
     var classSeed: Int?
     var classResults: [ClassWeekResult] = []
     var showClass = true
+    /// Accessibility: show the French words with every listening question. Marks are unaffected.
+    var showWords = false
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
         case version, hasOnboarded, points, records, unlockedCount, streak
         case completedDays, excusedDays, sessions, gommettes, tornDay, tornCount
-        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay, quests, bulletins, weeklyTests, bulletinsFrom, exams, classesStarted, bacBlanc, classSeed, classResults, showClass
+        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay, quests, bulletins, weeklyTests, bulletinsFrom, exams, classesStarted, bacBlanc, classSeed, classResults, showClass, showWords
     }
 
     init(from decoder: Decoder) throws {
@@ -95,6 +97,7 @@ struct AppData: Codable, Equatable {
         classSeed = try? c.decodeIfPresent(Int.self, forKey: .classSeed)
         classResults = (try? c.decodeIfPresent([ClassWeekResult].self, forKey: .classResults)) ?? []
         showClass = (try? c.decodeIfPresent(Bool.self, forKey: .showClass)) ?? true
+        showWords = (try? c.decodeIfPresent(Bool.self, forKey: .showWords)) ?? false
 
         // Keep the invariants the rest of the app relies on.
         if records.count < 101 {

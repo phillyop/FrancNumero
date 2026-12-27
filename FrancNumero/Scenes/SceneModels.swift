@@ -312,6 +312,8 @@ struct SceneRound: Equatable {
     let items: [SceneItem]
     /// True when the French is on screen from the start of every item.
     let readAlong: Bool
+    /// The words are shown as an accessibility setting. Unlike read-along, this never counts as help.
+    let transcript: Bool
 
     private(set) var index = 0
     private(set) var results: [SceneGrade] = []
@@ -321,11 +323,12 @@ struct SceneRound: Equatable {
     private(set) var totalPardons = 0
     private(set) var anyPeek = false
 
-    init(kind: SceneKind, tier: Int, items: [SceneItem], readAlong: Bool = false) {
+    init(kind: SceneKind, tier: Int, items: [SceneItem], readAlong: Bool = false, transcript: Bool = false) {
         self.kind = kind
         self.tier = min(max(1, tier), SceneTier.count)
         self.items = items
         self.readAlong = readAlong
+        self.transcript = transcript
     }
 
     /// The numbers (10 to 99) in boxes that were wrong, across the round, for a revision page.

@@ -6,6 +6,7 @@ struct ClassView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
     @State private var selected: String?
+    @ScaledMetric(relativeTo: .body) private var avatar: CGFloat = 34
 
     var body: some View {
         NavigationStack {
@@ -67,11 +68,11 @@ struct ClassView: View {
                     Text("\(rank)")
                         .font(Typeface.numeral(24, relativeTo: .title2))
                         .foregroundStyle(Palette.inkMuted)
-                        .frame(width: 28)
+                        .frame(minWidth: 28)
                     Text(String(row.name.prefix(1)))
                         .font(Typeface.serif(.callout, weight: .bold))
                         .foregroundStyle(Palette.paper)
-                        .frame(width: 34, height: 34)
+                        .frame(width: min(avatar, 56), height: min(avatar, 56))
                         .background(row.isYou ? Palette.pen : Palette.ink.opacity(0.55), in: Circle())
                     Text(row.name)
                         .font(Typeface.serif(.body, weight: row.isYou ? .bold : .regular))

@@ -154,6 +154,10 @@ final class AppStore: ObservableObject {
         }
     }
 
+    func setShowWords(_ on: Bool) {
+        mutate { $0.showWords = on }
+    }
+
     func setShowClass(_ on: Bool) {
         mutate { $0.showClass = on }
     }

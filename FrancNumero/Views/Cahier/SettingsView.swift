@@ -102,6 +102,17 @@ struct SettingsView: View {
                 get: { store.data.autoPlayAudio },
                 set: { store.setAutoPlay($0) }
             ))
+            Toggle(isOn: Binding(
+                get: { store.data.showWords },
+                set: { store.setShowWords($0) }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Show the words with every listening question")
+                    Text("For hearing difficulties or quiet places. Your marks aren’t affected.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
             Toggle("Sound effects", isOn: Binding(
                 get: { store.data.soundEffects },
                 set: { store.setSoundEffects($0) }

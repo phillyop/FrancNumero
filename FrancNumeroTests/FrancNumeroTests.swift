@@ -2377,3 +2377,43 @@ final class VirtualClassTests: XCTestCase {
         XCTAssertEqual(first.next(), second.next())
     }
 }
+
+final class AccessibilityTests: XCTestCase {
+    func testShowingTheWordsAsASettingIsNeverCountedAsHelp() {
+        let item = DateScene.item(frame: DateScene.frames[0], day: 23, month: 7, year: nil)
+        func perfect(_ round: inout SceneRound) -> SceneGrade? {
+            var pad = PadState(layout: item.layout)
+            pad.digit(2); pad.digit(3); pad.selectMonth(7)
+            return round.submit(pad)
+        }
+        var withWords = SceneRound(kind: .date, tier: 2, items: [item], transcript: true)
+        let grade = perfect(&withWords)
+        XCTAssertEqual(grade?.marks, SceneRound.marksPerItem)
+        XCTAssertEqual(grade?.helped, false)
+
+        var readingAlong = SceneRound(kind: .date, tier: 1, items: [item], readAlong: true)
+        XCTAssertEqual(perfect(&readingAlong)?.helped, true)
+    }
+
+    func testTheWordsSettingSurvivesSavingAndIsOffByDefault() throws {
+        XCTAssertFalse(AppData().showWords)
+        var profile = AppData()
+        profile.showWords = true
+        let back = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(profile))
+        XCTAssertTrue(back.showWords)
+        XCTAssertFalse(try JSONDecoder().decode(AppData.self, from: Data(#"{"points": 1}"#.utf8)).showWords)
+    }
+
+    func testThePrivacyManifestDeclaresNoTrackingAndNoCollectedData() throws {
+        let bundles = Bundle.allBundles + Bundle.allFrameworks
+        let url = bundles.compactMap { $0.url(forResource: "PrivacyInfo", withExtension: "xcprivacy") }.first
+        try XCTSkipIf(url == nil, "The tests are not hosted by the app, so its manifest can't be found.")
+        let data = try Data(contentsOf: url!)
+        let manifest = try XCTUnwrap(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        XCTAssertEqual(manifest["NSPrivacyTracking"] as? Bool, false)
+        XCTAssertEqual((manifest["NSPrivacyCollectedDataTypes"] as? [Any])?.count, 0)
+        let apis = try XCTUnwrap(manifest["NSPrivacyAccessedAPITypes"] as? [[String: Any]])
+        XCTAssertEqual(apis.first?["NSPrivacyAccessedAPIType"] as? String, "NSPrivacyAccessedAPICategoryUserDefaults")
+        XCTAssertEqual(apis.first?["NSPrivacyAccessedAPITypeReasons"] as? [String], ["CA92.1"])
+    }
+}

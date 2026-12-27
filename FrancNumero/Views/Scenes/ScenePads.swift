@@ -66,6 +66,7 @@ struct PairPadView: View {
 
 /// The answer area for a time: hour box, the letter h, minute box.
 struct TimePadView: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var boxScale: CGFloat = 1
     let item: SceneItem
     let pad: PadState
     let answer: SceneGrade?
@@ -110,7 +111,7 @@ struct TimePadView: View {
             .foregroundStyle(wrong ? Palette.pen : Palette.ink)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .frame(width: 92, height: 76)
+            .frame(width: 92 * min(boxScale, 1.6), height: 76 * min(boxScale, 1.6))
             .background(Palette.surface, in: shape)
             .overlay(shape.strokeBorder(border, lineWidth: isActive || answer != nil ? 2 : 1.5))
     }
@@ -261,6 +262,7 @@ struct PricePadView: View {
 
 /// The date pad: a day box, the month tapped from its name, and (when the year is said) a year box.
 struct DatePadView: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var boxScale: CGFloat = 1
     let item: SceneItem
     let pad: PadState
     let answer: SceneGrade?
@@ -348,7 +350,7 @@ struct DatePadView: View {
             .foregroundStyle(style.wrong ? Palette.pen : Palette.ink)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .frame(width: width, height: 64)
+            .frame(width: width * min(boxScale, 1.5), height: 64 * min(boxScale, 1.5))
             .background(Palette.surface, in: shape)
             .overlay(shape.strokeBorder(style.color, lineWidth: style.width))
             .accessibilityLabel(slot == 0 ? "Day" : "Year")
@@ -364,7 +366,7 @@ struct DatePadView: View {
             .foregroundStyle(style.wrong ? Palette.pen : Palette.ink)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .frame(maxWidth: .infinity, minHeight: 64 * min(boxScale, 1.5))
             .background(Palette.surface, in: shape)
             .overlay(shape.strokeBorder(style.color, lineWidth: style.width))
             .accessibilityLabel("Month")

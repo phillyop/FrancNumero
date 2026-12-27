@@ -1,5 +1,11 @@
 # Changelog
 
+## Round 18: privacy manifests and an accessibility pass
+
+- Privacy manifests for the app and the widget: no tracking, no data collected, and the one required-reason API used (the app's own saved settings).
+- Settings can show the French words with every listening question, in pages, scenes and exams, without costing marks or counting as help.
+- Scene answer boxes grow with the text size, and the class table copes with large text. See ACCESSIBILITY.md for what was checked and what needs a real device.
+
 ## Round 17: la classe
 
 - A virtual class of nine imaginary classmates, marked with the same rules as your bulletin (days, quests, Friday test). Their results for each finished week are worked out once and saved, so they never change afterwards.

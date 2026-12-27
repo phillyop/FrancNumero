@@ -54,7 +54,8 @@ struct SceneRoundView: View {
         let context = SceneFactory.Context(limit: limit, weight: { Self.weight(records, $0) }, tier: request.tier)
         let items = SceneFactory.items(kind: request.kind, context: context)
         let fresh = SceneRound(kind: request.kind, tier: request.tier, items: items,
-                               readAlong: request.tier == 1 && scenes.data.readAlong)
+                               readAlong: request.tier == 1 && scenes.data.readAlong,
+                               transcript: store.data.showWords)
         round = fresh
         pad = PadState(layout: fresh.current?.layout ?? .slots([]))
         answer = nil
@@ -260,7 +261,7 @@ struct SceneRoundView: View {
     }
 
     private func showsWords(_ round: SceneRound) -> Bool {
-        round.readAlong || round.peeked || answer != nil || !SpeechService.shared.isAvailable
+        round.readAlong || round.transcript || round.peeked || answer != nil || !SpeechService.shared.isAvailable
     }
 
     private func wordsBlock(_ item: SceneItem) -> some View {

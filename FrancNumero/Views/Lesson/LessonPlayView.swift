@@ -172,6 +172,13 @@ struct LessonPlayView: View {
             } else {
                 SpeakerButtons(number: ex.number)
                     .padding(.top, 6)
+                if store.data.showWords {
+                    Text(FrenchNumber.words(for: ex.number))
+                        .font(Typeface.serif(.title3).italic())
+                        .foregroundStyle(Palette.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel("The words: \(FrenchNumber.words(for: ex.number))")
+                }
             }
         }
     }
