@@ -517,6 +517,7 @@ final class AppStore: ObservableObject {
 
     /// Banks a finished page: points, streak, log, stickers.
     func completeLesson(_ engine: LessonEngine) -> LessonSummary {
+        releaseDayOffCover()
         let today = todayKey
         let isDaily = !completedToday
         let earned = Int((Double(engine.points) * (isDaily ? 1.0 : 0.5)).rounded())
@@ -571,6 +572,7 @@ final class AppStore: ObservableObject {
     /// Banks a finished scene round. It counts as a page: points, the run, the day's log and stickers.
     /// (The freeze handling mirrors `completeLesson`.)
     func completeSceneRound(grade: Int, pardons: Int = 0, peeked: Bool = false) -> SceneReward {
+        releaseDayOffCover()
         let today = todayKey
         let isDaily = !completedToday
         let full = Double(grade * Self.scenePointsPerMark)
@@ -801,13 +803,35 @@ final class AppStore: ObservableObject {
     /// Silences the rest of today's reminders. It doesn't touch the run: if no page is written, a
     /// streak freeze can cover the day when the learner is back, as for any missed day.
     func takeDayOff() {
-        mutate { $0.dayOff = todayKey }
+        let today = todayKey
+        let covers = dayOffCoversRun
+        mutate { DayOffRules.apply(&$0, today: today, covers: covers) }
+        refreshWidgets()
         scheduleNotifications()
     }
 
     func cancelDayOff() {
+        releaseDayOffCover()
         mutate { $0.dayOff = nil }
+        refreshWidgets()
         scheduleNotifications()
+    }
+
+    /// Whether taking today off would also keep the run: it's alive, nothing is waiting to be covered
+    /// and a streak freeze is left.
+    var dayOffCoversRun: Bool {
+        DayOffRules.canCover(status: streakStatus, run: streak, freezesLeft: freezesLeftThisMonth, pageDone: completedToday)
+    }
+
+    /// Today is covered by a day off.
+    var dayOffIsCovering: Bool { data.dayOffCover?.day == todayKey }
+
+    /// Called before a page is recorded: a page written on a day off replaces the cover, so the page
+    /// counts normally and the freeze goes back.
+    private func releaseDayOffCover() {
+        let today = todayKey
+        guard data.dayOffCover != nil else { return }
+        mutate { DayOffRules.release(&$0, today: today) }
     }
 
     func scheduleNotifications() {

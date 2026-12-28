@@ -47,6 +47,8 @@ struct TodayState {
     let run: Int
     let status: WidgetSnapshot.RunState
     let done: Bool
+    /// A day off covers today, so there is nothing to do.
+    let dayOff: Bool
     let week: [WidgetSnapshot.WeekDay]
     let hour: Int
     let hasData: Bool
@@ -72,6 +74,7 @@ struct TodayState {
         run = s.runLength(on: key)
         status = s.runState(on: key)
         done = s.pageDone(on: key)
+        dayOff = s.excusedDays.contains(key) && !s.pageDone(on: key)
         week = s.week(endingOn: key, calendar: calendar)
         hour = calendar.component(.hour, from: entry.date)
         hasData = s.hasOnboarded
@@ -81,8 +84,8 @@ struct TodayState {
     }
 
     /// A run is on the line this evening.
-    var atRisk: Bool { !done && run > 0 && hour >= 18 }
-    var urgent: Bool { !done && run > 0 && hour >= 21 }
+    var atRisk: Bool { !done && !dayOff && run > 0 && hour >= 18 }
+    var urgent: Bool { !done && !dayOff && run > 0 && hour >= 21 }
 
     var weekday: String {
         date.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "fr_FR")))
@@ -100,6 +103,7 @@ struct TodayState {
     var headline: String {
         if !hasData { return "Open your cahier" }
         if done { return "Page done" }
+        if dayOff { return "Day off" }
         if urgent { return "Last call !" }
         switch status {
         case .fresh: return "Your first page"
@@ -112,6 +116,7 @@ struct TodayState {
     var detail: String {
         if !hasData { return "Open FrancNumero once to begin." }
         if done { return "Back tomorrow." }
+        if dayOff { return "Your run is safe. Back tomorrow." }
         if urgent { return "Your \(run)-day run ends tonight." }
         if atRisk { return "Your \(run)-day run needs today’s page." }
         switch status {
@@ -137,6 +142,7 @@ struct TodayState {
     var inlineText: String {
         if !hasData { return "Open FrancNumero" }
         if done { return run > 0 ? "\(run) days · page done" : "Page done" }
+        if dayOff { return "\(run) days · day off" }
         if urgent { return "Run of \(run) ends tonight" }
         if run == 0 { return "Write your first page" }
         return "\(run) days · page due"
@@ -295,7 +301,7 @@ struct TodayCircularView: View {
             WeekRing(days: state.week)
                 .padding(4)
             VStack(spacing: 0) {
-                Image(systemName: state.done ? "checkmark" : "bookmark.fill")
+                Image(systemName: state.done || state.dayOff ? "checkmark" : "bookmark.fill")
                     .font(.system(size: 9, weight: .bold))
                 Text("\(state.run)")
                     .font(.system(size: 17, weight: .bold, design: .rounded))

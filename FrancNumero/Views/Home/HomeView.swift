@@ -203,7 +203,9 @@ struct HomeView: View {
     private var dayOffControl: some View {
         if store.isDayOff {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Day off. No more reminders today.")
+                Text(store.dayOffIsCovering
+                     ? "Day off. Your run is kept and there are no more reminders today."
+                     : "Day off. No more reminders today.")
                     .font(Typeface.ui(.footnote))
                     .foregroundStyle(Palette.inkMuted)
                 Button("I changed my mind") { store.cancelDayOff() }
@@ -219,10 +221,13 @@ struct HomeView: View {
 
     private var dayOffMessage: String {
         guard store.streak > 0 else { return "No more reminders today. Your next one comes tomorrow." }
-        if store.freezesLeftThisMonth > 0 {
-            return "No more reminders today. If you don’t write a page, a streak freeze covers the day when you’re back (\(store.freezesLeftThisMonth) left this month)."
+        if store.dayOffCoversRun {
+            return "No more reminders today, and your \(store.streak)-day run is kept. This uses one of your streak freezes (\(store.freezesLeftThisMonth) left this month). Write a page anyway and the freeze is given back."
         }
-        return "No more reminders today. You have no streak freezes left this month, so your run ends unless you write a page."
+        if store.freezesLeftThisMonth == 0 {
+            return "No more reminders today. You have no streak freezes left this month, so your run ends unless you write a page."
+        }
+        return "No more reminders today, but this doesn’t cover your run. Write a page, or use a freeze when the app offers one."
     }
 
     private var planLine: String {
