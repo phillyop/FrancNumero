@@ -1,15 +1,5 @@
 # Changelog
 
-## Round 20: a day off keeps the run
-
-- “Take today off” now also keeps your run when it is alive and a streak freeze is left: the day counts as covered, so the run carries on tomorrow even if you never open the app today. It costs one of the month's freezes, and the week row, the bulletin and the widgets treat it like any freeze day.
-- Write a page anyway on the same day and the cover is taken back: the page counts normally and the freeze returns.
-
-## Round 19: quiet days
-
-- Once today's page or scene round is written, a reminder that had already arrived is now cleared too, and nothing more comes until tomorrow (the 21:00 last call included).
-- “Take today off” on Today silences the rest of today's reminders. It doesn't touch your run: if you write no page, a streak freeze covers the day when you're back, as for any missed day. “I changed my mind” undoes it.
-
 ## Round 18: privacy manifests and an accessibility pass
 
 - Privacy manifests for the app and the widget: no tracking, no data collected, and the one required-reason API used (the app's own saved settings).

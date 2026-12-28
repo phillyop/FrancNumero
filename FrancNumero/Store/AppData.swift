@@ -56,17 +56,13 @@ struct AppData: Codable, Equatable {
     var showClass = true
     /// Accessibility: show the French words with every listening question. Marks are unaffected.
     var showWords = false
-    /// The day the learner took off: no more reminders that day.
-    var dayOff: String?
-    /// Set when that day off also covered the run with a streak freeze.
-    var dayOffCover: DayOffCover?
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
         case version, hasOnboarded, points, records, unlockedCount, streak
         case completedDays, excusedDays, sessions, gommettes, tornDay, tornCount
-        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay, quests, bulletins, weeklyTests, bulletinsFrom, exams, classesStarted, bacBlanc, classSeed, classResults, showClass, showWords, dayOff, dayOffCover
+        case reminder, autoPlayAudio, soundEffects, haptics, hasSeenSpellingRules, testOutDay, quests, bulletins, weeklyTests, bulletinsFrom, exams, classesStarted, bacBlanc, classSeed, classResults, showClass, showWords
     }
 
     init(from decoder: Decoder) throws {
@@ -102,8 +98,6 @@ struct AppData: Codable, Equatable {
         classResults = (try? c.decodeIfPresent([ClassWeekResult].self, forKey: .classResults)) ?? []
         showClass = (try? c.decodeIfPresent(Bool.self, forKey: .showClass)) ?? true
         showWords = (try? c.decodeIfPresent(Bool.self, forKey: .showWords)) ?? false
-        dayOff = try? c.decodeIfPresent(String.self, forKey: .dayOff)
-        dayOffCover = try? c.decodeIfPresent(DayOffCover.self, forKey: .dayOffCover)
 
         // Keep the invariants the rest of the app relies on.
         if records.count < 101 {
